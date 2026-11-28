@@ -12,7 +12,8 @@ function rnd(a,b){return a+Math.random()*(b-a)}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
 function cl(v,a,b){return Math.max(a,Math.min(b,v))}
 var G=null,keys={},gasOn=false,brkOn=false,PY0=480,PYMIN=150,PYMAX=545;
-var APP_VER='12';
+var APP_VER='13';
+var GATES_ON=true;   // gapura kota (mode Endless; mode lain dapat menyalakannya)
 var LOWEND=false;try{LOWEND=!!((navigator.deviceMemory&&navigator.deviceMemory<=2)||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))}catch(e){}
 var JOKES=['Pelan-pelan, rejeki nggak ke mana','Jangan ngebut, ingat anak istri','Sabar, Pantura memang panjang','Jarak aman: seikhlasnya','Doa ibu menyertai perjalananmu','Ngebut boleh, asal selamat','Kutunggu di Semarang','Kejar setoran, bukan kejar setan','Truk ini bukan jodohmu, salip saja','Jangan lupa lampu sen, Kak'];
 var CITIES=[['Bekasi',20],['Karawang',55],['Subang',120],['Indramayu',190],['Cirebon',260],['Brebes',310],['Tegal',340],['Pemalang',385],['Pekalongan',430],['Batang',470],['Kendal',520],['Semarang',560],['Demak',590],['Kudus',620],['Pati',660],['Rembang',710],['Tuban',790],['Lamongan',850],['Gresik',900],['Surabaya',920]];
@@ -81,6 +82,9 @@ var ICON_PATHS={
  rem:'icons/rem.png',
  klakson:'icons/klakson.png',
  speedo:'icons/speedo.png',
+ gapura_tiang:'icons/gapura_tiang.png',
+ gapura_datang:'icons/gapura_datang.png',
+ gapura_jalan:'icons/gapura_jalan.png',
  shop_fuel:'icons/shop_fuel.png',
  shop_repair:'icons/shop_repair.png',
  shop_armor:'icons/shop_armor.png',
@@ -381,7 +385,7 @@ function reset(){
  G={on:true,t:0,clock:12,dist:0,bonus:0,speed:200,fuel:initCap,inv:0,
   px:lx(1),tx:lx(1),slip:0,shake:0,flash:0,
   obs:[],haz:[],cn:[],dec:[],pop:[],rain:[],
-  w:0,wTarget:0,wName:'Cerah',wTimer:20,spawn:0.5,hz:1.5,cnT:1.5,dcT:0,coins:0,ct:0,cap:initCap,baseCap:initCap,tl:0,ar:car.ar||0,leak:0,svT:5,svN:0,sv:null,auto:0,pause:false,cb:cbFor(),tb:-1,py:480,thr:0,hl:car.hl||0,hs:0,hf:0,pr:0,pw:0,smk:0,dents:[],rg:[],hw:null,mt:'',cmb:0,cmbT:0,ci:0,ss:0,off:0,pt:[],bend:0,bT:0,bTimer:35,bDur:0,hk:0,cp:0,am:null,amT:45};
+  w:0,wTarget:0,wName:'Cerah',wTimer:20,spawn:0.5,hz:1.5,cnT:1.5,dcT:0,coins:0,ct:0,cap:initCap,baseCap:initCap,tl:0,ar:car.ar||0,leak:0,svT:5,svN:0,sv:null,auto:0,pause:false,cb:cbFor(),tb:-1,py:480,thr:0,hl:car.hl||0,hs:0,hf:0,pr:0,pw:0,smk:0,dents:[],rg:[],gates:[],gfs:false,gws:false,glog:[],hw:null,mt:'',cmb:0,cmbT:0,ci:0,ss:0,off:0,pt:[],bend:0,bT:0,bTimer:35,bDur:0,hk:0,cp:0,am:null,amT:45};
  PY=480;
  for(var i=0;i<90;i++)G.rain.push({x:rnd(0,W),y:rnd(0,H),s:rnd(.7,1.3)});
  for(var j=0;j<10;j++)addDecor(rnd(0,H));
@@ -466,6 +470,43 @@ function svZone(){var S=G.sv;if(!S||S.st!='on')return false;var e=S.y+SVL;return
 function txMin(){if(!G)return RX+16;if(G.auto)return 0;var S=G.sv;return S&&S.st=='on'&&!S.used&&S.side<0&&svZone()?30:RX+16}
 function txMax(){if(!G)return RX+LW*N-16;if(G.auto)return W;var S=G.sv;return S&&S.st=='on'&&!S.used&&S.side>0&&svZone()?W-30:RX+LW*N-16}
 function leakHit(){var g=G,sf=Math.pow(g.speed/250,2);g.leak=Math.min(4.5,g.leak+(.32+.52*sf)*(1-.18*g.ar));g.pop.push({x:g.px,y:PY-70,t:'Tangki bocor!',l:1.1})}
+var GATE_IMG={};
+function gateSlug(n){return String(n).toLowerCase().replace(/[^a-z0-9]+/g,'')}
+function gateArt(kind,city){   // gambar khusus per kota (opsional): icons/gapura/<kota>_datang.png / _jalan.png
+ var key=kind+'_'+gateSlug(city);
+ if(key in GATE_IMG)return GATE_IMG[key];
+ GATE_IMG[key]=null;
+ try{var im=new Image();im.onload=function(){GATE_IMG[key]=im};im.onerror=function(){GATE_IMG[key]=null};im.src='icons/gapura/'+gateSlug(city)+'_'+(kind==='in'?'datang':'jalan')+'.png'}catch(e){}
+ return null;
+}
+function drawGates(){
+ var g=G;if(!g||!g.gates||!g.gates.length)return;
+ var cxr=RX+LW*N/2,half=LW*N/2+26;
+ g.gates.forEach(function(gt){
+  if(gt.y<-70||gt.y>H+70)return;
+  var inn=gt.k==='in',art=gateArt(gt.k,gt.city),beamIm=ICONS[inn?'gapura_datang':'gapura_jalan'],pil=ICONS.gapura_tiang;
+  X.save();X.translate(sx(gt.y)+cxr,gt.y);X.rotate(slope(gt.y));
+  X.fillStyle='rgba(0,0,0,.28)';X.fillRect(-half+6,-4,half*2,36);
+  var bw=half*2-20,bh=34;
+  X.globalAlpha=.92;
+  if(art&&art.complete&&art.naturalWidth){X.drawImage(art,-bw/2,-bh/2,bw,bh)}
+  else{
+   if(beamIm&&beamIm.complete&&beamIm.naturalWidth)X.drawImage(beamIm,-bw/2,-bh/2,bw,bh);
+   else{X.fillStyle=inn?'#14532d':'#7f1d1d';X.fillRect(-bw/2,-bh/2,bw,bh);X.strokeStyle='#fbbf24';X.lineWidth=2;X.strokeRect(-bw/2+2,-bh/2+2,bw-4,bh-4)}
+   X.globalAlpha=1;
+   X.fillStyle='#fef3c7';X.textAlign='center';
+   X.font='bold 7.5px Verdana';X.fillText(inn?'SELAMAT DATANG DI':'SELAMAT JALAN DARI',0,-2.5);
+   var nm=gt.city.toUpperCase();X.font='bold '+(nm.length>9?10:12)+'px Verdana';X.fillText(nm,0,8);
+  }
+  X.globalAlpha=1;
+  [-1,1].forEach(function(s){
+   var px=s*(half-14);
+   if(pil&&pil.complete&&pil.naturalWidth)X.drawImage(pil,px-14,-16,28,32);
+   else{X.fillStyle='#57534e';X.fillRect(px-14,-16,28,32);X.fillStyle='#b45309';X.fillRect(px-9,-11,18,22)}
+  });
+  X.restore();
+ });
+}
 function drawSv(){
  var g=G,S=g.sv;if(!S||S.st!='on')return;
  var cx=S.side<0?29:W-29,e=S.y+SVL,y1=Math.min(e,H+10),ie=S.side<0?RX-3:RX+LW*N+1;
@@ -789,8 +830,30 @@ function update(dt){
  else if(g.auto==3)rate=.45;
  g.speed+=(tgt-g.speed)*Math.min(1,dt*rate);
  g.dist+=g.speed*dt/18;
- var rk=g.dist/1000*40;
- while(g.ci<CITIES.length&&rk>=CITIES[g.ci][1]){g.pop.push({x:W/2,y:150,t:'Memasuki '+CITIES[g.ci][0]+' - km '+CITIES[g.ci][1]+' (+100)',l:3});g.bonus+=100;g.ci++}
+ if(GATES_ON){
+  if(g.ci<CITIES.length){
+   var wM=CITIES[g.ci][1]/40*1000,gapM=3*cl(g.speed/18,12,30),leadM=(PY+50)/18;
+   if(!g.gfs&&g.dist>=wM-gapM-leadM){g.gfs=true;g.gates.push({k:'out',city:g.ci===0?'Jakarta':CITIES[g.ci-1][0],y:-50,done:false})}
+   if(!g.gws&&g.dist>=wM-leadM){g.gws=true;g.gates.push({k:'in',city:CITIES[g.ci][0],y:-50,done:false})}
+  }
+  g.gates.forEach(function(gt){
+   gt.y+=g.speed*dt;
+   if(!gt.done&&gt.y>=PY){
+    gt.done=true;
+    if(gt.k==='in'){
+     g.pop.push({x:W/2,y:150,t:'Selamat datang di '+gt.city+' - km '+CITIES[g.ci][1]+' (+100)',l:3});
+     g.bonus+=100;PRAudio.play('gate_in');g.ci++;g.gfs=false;g.gws=false;
+    }else{
+     g.pop.push({x:W/2,y:150,t:'Selamat jalan dari '+gt.city,l:2.4});PRAudio.play('gate_out');
+    }
+    g.glog.push({k:gt.k,city:gt.city,t:g.t});if(g.glog.length>30)g.glog.shift();
+   }
+  });
+  g.gates=g.gates.filter(function(gt){return gt.y<H+60});
+ }else{
+  var rk=g.dist/1000*40;
+  while(g.ci<CITIES.length&&rk>=CITIES[g.ci][1]){g.pop.push({x:W/2,y:150,t:'Memasuki '+CITIES[g.ci][0]+' - km '+CITIES[g.ci][1]+' (+100)',l:3});g.bonus+=100;g.ci++}
+ }
  var ssb=false;
  if(!g.auto)g.obs.forEach(function(o){if(!o.fl&&(o.t=='bus'||o.t=='truk')&&o.y<PY&&Math.abs(o.x-g.px)<(o.w+30)/2){var gp=PY-o.y-(o.h+56)/2;if(gp>-4&&gp<100)ssb=true}});
  g.ss=ssb;
@@ -1011,7 +1074,7 @@ function draw(){
  g.cn.forEach(function(k){X.save();X.translate(sx(k.y),0);var sw=Math.abs(Math.sin(g.t*5+k.y*.05))*.7+.3,r=k.v>1?9:7;X.fillStyle=k.v>1?'#ff9f1c':'#ffd23f';X.beginPath();X.ellipse(k.x,k.y,r*sw,r,0,0,7);X.fill();X.strokeStyle='rgba(120,70,0,.6)';X.lineWidth=1.5;X.stroke();X.restore()});
  g.obs.forEach(function(o){var a=slope(o.y)+(o.fl?0:(lx(o.lane)-o.x)*.012)+(o.rot||0);X.save();X.translate(sx(o.y)+o.x,o.y);X.rotate(a);X.translate(-o.x,-o.y);drawVeh(o);if(o.dm){X.fillStyle='rgba(20,0,0,.4)';X.fillRect(o.x-o.w/2+2,o.y-o.h/2+3,o.w*.5,7);X.fillRect(o.x+o.w/6,o.y+o.h/6,o.w*.3,6)}if(o.fx>0){X.fillStyle='rgba(255,255,255,'+Math.min(1,o.fx*5)+')';X.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h)}X.restore()});
  if(g.am&&g.am.st=='run'){var A=g.am;X.save();X.translate(sx(A.y)+A.x,A.y);X.rotate(slope(A.y));X.translate(-A.x,-A.y);drawAmb(A);X.restore()}
- drawPlayer();drawSvTop();
+ drawPlayer();drawSvTop();drawGates();
  // partikel
  g.rg.forEach(function(r){X.strokeStyle='rgba(255,255,255,'+Math.min(1,r.t*3)+')';X.lineWidth=3;X.beginPath();X.arc(r.x+sx(r.y),r.y,(.35-r.t)*170,0,7);X.stroke()});
  if(g.hw&&g.hw.t>0){var hk=1-g.hw.t/.5;X.strokeStyle='rgba(255,255,255,'+Math.min(.7,g.hw.t*1.4)+')';X.lineWidth=2;X.beginPath();X.arc(g.px,PY-20,40+(g.hw.r-40)*hk,Math.PI*1.15,Math.PI*1.85);X.stroke()}
@@ -1047,7 +1110,8 @@ function draw(){
     OX.fillStyle=alg;OX.beginPath();OX.moveTo(-ahw,ahy);OX.lineTo(-ahw-42,ahy-210);OX.lineTo(ahw+42,ahy-210);OX.lineTo(ahw,ahy);OX.fill();
     var arg=OX.createRadialGradient(0,0,5,0,0,95);arg.addColorStop(0,'rgba(0,0,0,'+d*.8+')');arg.addColorStop(1,'rgba(0,0,0,0)');OX.fillStyle=arg;OX.fillRect(-95,-95,190,190);
     OX.restore()}
-   if(g.sv&&g.sv.st=='on'){var cy2=g.sv.y+SVL/2,cx2=(g.sv.side<0?29:W-29)+sx(cy2);var r4=OX.createRadialGradient(cx2,cy2,5,cx2,cy2,110);r4.addColorStop(0,'rgba(0,0,0,.95)');r4.addColorStop(1,'rgba(0,0,0,0)');OX.fillStyle=r4;OX.fillRect(cx2-110,cy2-110,220,220)}}
+   if(g.sv&&g.sv.st=='on'){var cy2=g.sv.y+SVL/2,cx2=(g.sv.side<0?29:W-29)+sx(cy2);var r4=OX.createRadialGradient(cx2,cy2,5,cx2,cy2,110);r4.addColorStop(0,'rgba(0,0,0,.95)');r4.addColorStop(1,'rgba(0,0,0,0)');OX.fillStyle=r4;OX.fillRect(cx2-110,cy2-110,220,220)}
+   g.gates.forEach(function(gt){var gx=RX+LW*N/2+sx(gt.y),r5=OX.createRadialGradient(gx,gt.y,10,gx,gt.y,170);r5.addColorStop(0,'rgba(0,0,0,.95)');r5.addColorStop(1,'rgba(0,0,0,0)');OX.fillStyle=r5;OX.fillRect(gx-170,gt.y-170,340,340)})}
   OX.globalCompositeOperation='source-over';
   X.drawImage(O,0,0,W,H);
   if(d>.05){X.globalCompositeOperation='lighter';
@@ -1063,6 +1127,7 @@ function draw(){
     if(v.t=='motor'){X.fillRect(-2,fy,4,4)}else{X.fillRect(-v.w/2+3,fy,7,4);X.fillRect(v.w/2-10,fy,7,4)}
     var gg=X.createRadialGradient(0,fy,1,0,fy,26);gg.addColorStop(0,'rgba(255,240,170,'+d*.35+')');gg.addColorStop(1,'rgba(255,240,170,0)');X.fillStyle=gg;X.fillRect(-26,fy-26,52,52);
     X.restore()});
+   g.gates.forEach(function(gt){if(d<=.12)return;var gx=RX+LW*N/2+sx(gt.y);[-1,1].forEach(function(s){var lx2=gx+s*(LW*N/2+12),gg2=X.createRadialGradient(lx2,gt.y,1,lx2,gt.y,34);gg2.addColorStop(0,'rgba(255,214,120,'+d*.7+')');gg2.addColorStop(1,'rgba(255,200,100,0)');X.fillStyle=gg2;X.fillRect(lx2-34,gt.y-34,68,68)})});
    g.dec.forEach(function(e){if(e.t=='tiang'){var r3=X.createRadialGradient(e.ex,e.y,1,e.ex,e.y,22);r3.addColorStop(0,'rgba(255,220,130,'+d*.9+')');r3.addColorStop(1,'rgba(255,200,100,0)');X.fillStyle=r3;X.fillRect(e.ex-22,e.y-22,44,44)}});
    X.globalCompositeOperation='source-over'}
  }
@@ -1516,7 +1581,7 @@ var TUT=[
   '🪙 Koin disimpan otomatis tiap beberapa detik, saat jeda, dan saat permainan tamat.']},
  {t:'Event & Bonus',ic:['ambulance'],l:[
   '🚑 <b>Ambulance</b>: ada sirene dan pita merah-biru, jalurnya ditandai panah. Pindah dari jalur itu sebelum ambulance lewat. Berhasil menghindar +60 poin; kena membuat tangki bocor.',
-  '📍 <b>Checkpoint kota</b>: Bekasi, Karawang, Cirebon, Semarang, dan seterusnya sampai Surabaya. Saat km rute tercapai muncul banner "Memasuki kota ..." (+100 poin). Km rute dan kota berikutnya tampil di kanan atas layar.',
+  '🏛 <b>Gapura kota</b>: tiap pergantian kota ada gapura <b>Selamat Jalan</b> (kota yang ditinggalkan) lalu sekitar 3 detik kemudian <b>Selamat Datang</b> (kota berikutnya). Melewati gapura Selamat Datang memberi +100 poin. Km rute dan kota berikutnya tampil di kanan atas layar.',
   '🔥 <b>Combo</b>: nyaris tabrak beruntun dalam 3,5 detik menaikkan pengali sampai x5.',
   '🌀 <b>Slipstream</b>: ikuti dekat di belakang bus atau truk, bensin 30% lebih irit.',
   '🌙 <b>Siang-malam & cuaca</b> berganti otomatis; malam hari semua kendaraan menyalakan lampu.',
@@ -1857,7 +1922,7 @@ reset();G.on=false;saveCfg();draw();
 showMainScreen();
 requestAnimationFrame(loop);
 /* kait uji otomatis (hanya aktif bila tes menyediakan window.__PR_TEST__) */
-if(window.__PR_TEST__){window.__PR_TEST__.state=function(){return G};window.__PR_TEST__.wallet=function(){return walletTotal};window.__PR_TEST__.setWallet=function(n){walletTotal=n}}
+if(window.__PR_TEST__){window.__PR_TEST__.state=function(){return G};window.__PR_TEST__.wallet=function(){return walletTotal};window.__PR_TEST__.setWallet=function(n){walletTotal=n};window.__PR_TEST__.cities=CITIES}
 if(window.__PR_TEST__)window.__PR_TEST__.shop=function(kind){if(!G||!G.on)return false;G.sv={k:kind,side:-1,st:'on',t:0,distWarn:0,y:PY-SVL/2,used:1,tk:0};G.auto=2;G.pause=true;openService();return true};
 document.addEventListener('visibilitychange',function(){if(document.hidden&&G&&G.on&&!G.pause&&!pauseState&&!layoutEdit)openPause()});
 window.addEventListener('pagehide',function(){if(G&&G.on&&!G.pause&&!pauseState&&!layoutEdit)openPause()});

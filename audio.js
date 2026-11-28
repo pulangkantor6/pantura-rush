@@ -6,7 +6,7 @@
    - Otomatis dibisukan saat tab/aplikasi disembunyikan. */
 (function(){
 var AC=null,out=null,cfg={sfx:1,mus:1},bufs={},started=false,hidden=false;
-var SFX=['crash','coin','coin_gold','siren_hi','warn'],MUS=['menu','day','night'],EXT=['.mp3','.ogg'];
+var SFX=['crash','coin','coin_gold','siren_hi','warn','gate_in','gate_out'],MUS=['menu','day','night'],EXT=['.mp3','.ogg'];
 var MV=.5,want=null,curName=null,mLoadId=0,mel=null,mg=null;
 
 function ctx(){
@@ -66,7 +66,9 @@ var SYN={
  coin_gold:function(v){osc(1300,.12,.05*v,'sine',0,1900)},
  siren_hi:function(v){osc(960,.4,.04*v)},
  siren_lo:function(v){osc(720,.4,.04*v)},
- warn:function(v){osc(660,.18,.05*v,'triangle')}
+ warn:function(v){osc(660,.18,.05*v,'triangle')},
+ gate_in:function(v){osc(523,.28,.05*v,'triangle',0);osc(659,.28,.05*v,'triangle',.14);osc(784,.55,.055*v,'triangle',.28)},
+ gate_out:function(v){osc(659,.26,.045*v,'triangle',0);osc(494,.5,.045*v,'triangle',.16)}
 };
 
 /* ---- sirene: satu loop ---- */
