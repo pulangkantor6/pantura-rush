@@ -204,6 +204,31 @@ const click = n => els[n] && els[n].onclick && ev(els[n].onclick);
   __PR_TEST__.setWallet(0);
   await startFromMain();
 
+  // --- skenario: gapura Selamat Jalan / Selamat Datang antar kota (jarak sekitar 3 detik)
+  {
+    const gs = __PR_TEST__.state(), C = __PR_TEST__.cities;
+    check(gs && gs.on, 'game tidak berjalan untuk uji gapura');
+    ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach(k => fire('keyup', { key: k }));   // lepas tombol sisa skenario lain
+    ev(zl.pointerup); ev(gl.pointerup, { pointerId: 2 }); ev(rl.pointerup, { pointerId: 3 });
+    gs.sv = null; gs.svT = 1e9; gs.am = null; gs.amT = 1e9;                                          // tanpa pom/ambulance selama uji
+    for (const ci of [0, 1, 2]) {
+      gs.ci = ci; gs.gfs = false; gs.gws = false; gs.glog = []; gs.gates = [];
+      gs.dist = C[ci][1] / 40 * 1000 - 450;           // 450 m sebelum checkpoint
+      for (let k = 0; k < 4000 && gs.ci === ci; k++) { gs.fuel = gs.cap; gs.inv = 5; step(1); }
+      const out = gs.glog.find(e => e.k === 'out'), inn = gs.glog.find(e => e.k === 'in');
+      check(out && inn, 'gapura tidak muncul untuk kota ' + C[ci][0]);
+      if (out && inn) {
+        check(out.city === (ci === 0 ? 'Jakarta' : C[ci - 1][0]), 'nama gapura Selamat Jalan salah: ' + out.city);
+        check(inn.city === C[ci][0], 'nama gapura Selamat Datang salah: ' + inn.city);
+        const dt = inn.t - out.t;
+        check(out.t < inn.t && dt >= 1.8 && dt <= 4.5, 'jarak antar gapura bukan sekitar 3 detik: ' + dt.toFixed(2) + ' detik (' + C[ci][0] + ')');
+      }
+      check(gs.ci === ci + 1, 'checkpoint kota tidak maju setelah gapura (ci ' + gs.ci + ')');
+    }
+    check(gs.gates.length <= 4, 'gapura menumpuk (' + gs.gates.length + ')');
+    stable('setelah gapura');
+  }
+
   // --- skenario: klakson ketuk 2x pada mode Full Joystick
   const wl = els.w.l || {};
   const tap = () => { ev(wl.pointerdown, { pointerId: 9, clientX: 250, clientY: 300 }); ev(wl.pointerup, { pointerId: 9, clientX: 250, clientY: 300 }); };
