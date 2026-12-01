@@ -6,7 +6,7 @@
    - Otomatis dibisukan saat tab/aplikasi disembunyikan. */
 (function(){
 var AC=null,out=null,cfg={sfx:1,mus:1},bufs={},started=false,hidden=false;
-var SFX=['crash','coin','coin_gold','siren_hi','warn','gate_in','gate_out'],MUS=['menu','day','night'],EXT=['.mp3','.ogg'];
+var SFX=['crash','coin','coin_gold','siren_hi','warn','gate_in','gate_out','rail_bell','rail_horn','nos','sw_pick'],MUS=['menu','day','night'],EXT=['.mp3','.ogg'];
 var MV=.5,want=null,curName=null,mLoadId=0,mel=null,mg=null;
 
 function ctx(){
@@ -68,7 +68,11 @@ var SYN={
  siren_lo:function(v){osc(720,.4,.04*v)},
  warn:function(v){osc(660,.18,.05*v,'triangle')},
  gate_in:function(v){osc(523,.28,.05*v,'triangle',0);osc(659,.28,.05*v,'triangle',.14);osc(784,.55,.055*v,'triangle',.28)},
- gate_out:function(v){osc(659,.26,.045*v,'triangle',0);osc(494,.5,.045*v,'triangle',.16)}
+ gate_out:function(v){osc(659,.26,.045*v,'triangle',0);osc(494,.5,.045*v,'triangle',.16)},
+ rail_bell:function(v){osc(1180,.2,.04*v,'sine');osc(1770,.15,.02*v,'sine')},
+ rail_horn:function(v){osc(220,.9,.06*v,'sawtooth');osc(277,.9,.05*v,'sawtooth')},
+ nos:function(v){noise(.5,.28*v);osc(300,.5,.05*v,'sawtooth',0,900)},
+ sw_pick:function(v){osc(1400,.06,.05*v,'square');osc(1900,.12,.05*v,'square',.07)}
 };
 
 /* ---- sirene: satu loop ---- */

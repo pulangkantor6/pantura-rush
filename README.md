@@ -11,8 +11,11 @@ Game balap vertikal bergaya Road Fighter dengan nuansa jalur Pantura. PWA murni 
 - Klakson berjangkauan (bus dan truk butuh 2 klakson sebelum upgrade), gas dan rem yang menggeser posisi mobil di layar
 - Combo nyaris-tabrak, slipstream di belakang bus/truk, checkpoint kota rute Pantura (Bekasi sampai Surabaya)
 - Layanan di jalan: Pertamina, Pertamini, Rest Area, dan Bengkel (semua lewat lajur samping dengan auto-drive)
+- Gapura kota Selamat Jalan dan Selamat Datang (nama sesuai checkpoint, selang sekitar 3 detik); gambar kota khusus opsional di `icons/gapura/`
 - Garasi 5 mobil dengan sprite berwarna; mobil terbuka otomatis berdasarkan total koin dari semua permainan (tersimpan di perangkat)
 - Kesulitan bertahap: mudah sampai bengkel pertama
+- **Mode permainan** (tombol Mode di menu utama): Endless Pantura dan **Rush Hour** (60 detik, stopwatch +1 sampai 5 detik, NOS dengan efek blur, tabrakan mengurangi detik, jam mulai dan kesulitan bisa diatur); Story akan menyusul
+- **Palang kereta api**: peringatan, palang menutup, kereta lewat; rem darurat bisa menghentikan mobil, kendaraan lain ikut antre, menerobos = tabrakan
 - Pengaturan: joystick dinamis/tetap, kontrol tombol/joystick penuh, editor tata letak, grafis hemat, kilatan layar, musik dan SFX
 - Tutorial di dalam game, petunjuk singkat saat pertama bertemu objek (Pertamina, Pertamini, bengkel, ambulance, polisi tidur, genangan, lubang)
 - Pause otomatis saat aplikasi disembunyikan, bagikan skor, install ke layar utama, pembaruan otomatis
@@ -20,23 +23,39 @@ Game balap vertikal bergaya Road Fighter dengan nuansa jalur Pantura. PWA murni 
 ## Kontrol
 - HP (mode Tombol Layar): joystick untuk setir, tombol GAS (maju ke depan layar), REM (mundur), KLAKSON
 - HP (mode Full Joystick, di Pengaturan): geser joystick ke atas = gas, ke bawah = rem, **ketuk layar 2x = klakson** (tombol gas/rem/klakson disembunyikan)
+- Rush Hour: ambil item NOS agar mobil melesat 3 detik (mobil terkunci di bawah, gas dan rem tidak bisa dipakai, setir tetap bisa)
 - PC: panah kiri/kanan atau A/D (setir), panah atas/bawah atau W/S (gas/rem), H (klakson)
 - Penjelasan lengkap semua objek dan event ada di **Pengaturan > Tutorial & Info Objek**
 
 ## Struktur
 ```
-index.html            halaman dan elemen kontrol
+index.html            halaman dan elemen kontrol; urutan muat skrip ada di sini
 style.css
-game.js               seluruh logika game
 audio.js              pengelola audio (satu AudioContext, musik streaming)
+js/                   kode game, dimuat sebagai skrip klasik berurutan (cakupan global bersama)
+  core.js             konstanta, kanvas, variabel global, daftar kota, versi (APP_VER)
+  assets.js           jalur aset dan audio game (klakson, gas, rem, petunjuk)
+  modes.js            mode Rush Hour (timer, stopwatch, NOS) dan pemilih mode
+  rail.js             palang kereta api
+  state.js            konfigurasi, reset state, fungsi bantu dunia
+  render-objects.js   ambulance, speedometer, gapura, pom/bengkel (gambar dan HUD)
+  shop.js             alur masuk/keluar layanan dan layar toko
+  world.js            update() per frame, spawn, tabrakan, akhir permainan
+  render.js           penggambaran frame dan HUD
+  loop.js             loop utama, kontrol, jeda
+  menus.js            layar utama, pengaturan, tutorial, garasi, layar tamat
+  layout-editor.js    editor tata letak tombol
+  pause.js            tombol dan menu jeda
+  main.js             kait uji, pause otomatis, service worker
 sw.js                 service worker (offline, cache)
 manifest.webmanifest  PWA
-icons/                ikon kendaraan, tombol, toko, dan ikon aplikasi
+icons/                ikon kendaraan, tombol, toko, item, kereta, gapura, dan ikon aplikasi
 assets/               sfx/, music/, menu/ (lihat README tiap folder)
-tests/smoke.js        uji asap tanpa browser
-tools/bump-version.js menaikkan nomor versi
+tests/smoke.js        uji asap tanpa browser (memuat skrip sesuai urutan di index.html)
+tools/                bump-version.js (naikkan versi) dan check.js (cek sintaks)
 .github/workflows/    CI (cek sintaks dan uji asap)
 ```
+Karena skrip berbagi cakupan global, **menambah berkas JS baru berarti menambahkannya ke `index.html` (urutan penting) dan ke daftar `CORE` di `sw.js`**.
 
 ## Menjalankan lokal
 ```bash
@@ -50,7 +69,7 @@ Buka http://localhost:8080. Service worker butuh `localhost` atau HTTPS.
 3. Buka `https://USERNAME.github.io/NAMA-REPO/`.
 
 ## Rilis versi baru
-Browser menyimpan salinan game (cache) supaya bisa dimainkan offline. Agar pemain mendapat versi terbaru, **nomor versi harus dinaikkan setiap kali kamu mengubah kode atau aset**. Nomor itu ada di dua tempat: `const V = 'pantura-rush-vN'` di `sw.js` dan `var APP_VER='N'` di `game.js`.
+Browser menyimpan salinan game (cache) supaya bisa dimainkan offline. Agar pemain mendapat versi terbaru, **nomor versi harus dinaikkan setiap kali kamu mengubah kode atau aset**. Nomor itu ada di dua tempat: `const V = 'pantura-rush-vN'` di `sw.js` dan `var APP_VER='N'` di `js/core.js`.
 
 Cara otomatis (butuh Node.js terpasang):
 ```bash

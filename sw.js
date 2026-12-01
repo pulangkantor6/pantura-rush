@@ -3,15 +3,16 @@
    - Aset (gambar, audio, video): cache dulu, diperbarui di latar (stale-while-revalidate).
    - Request Range (audio/video) dilayani dari cache; bila belum ada, lewat jaringan sambil disimpan di latar.
    - Naikkan V setiap rilis (npm run bump) agar cache lama dibersihkan. */
-const V = 'pantura-rush-v12';
+const V = 'pantura-rush-v14';
 
 const CORE = [
-  './', 'index.html', 'style.css', 'audio.js', 'game.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'audio.js', 'manifest.webmanifest',
+  'js/core.js', 'js/assets.js', 'js/modes.js', 'js/rail.js', 'js/state.js', 'js/render-objects.js', 'js/shop.js', 'js/world.js', 'js/render.js', 'js/loop.js', 'js/menus.js', 'js/layout-editor.js', 'js/pause.js', 'js/main.js',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
 const OPT = [
-  'icons/maskable-512.png', 'icons/player.png', 'icons/ambulance.png', 'icons/mobil.png', 'icons/motor.png',
+  'icons/maskable-512.png', 'icons/gapura_tiang.png', 'icons/gapura_datang.png', 'icons/gapura_jalan.png', 'icons/item_stopwatch.png', 'icons/item_nos.png', 'icons/kereta_lok.png', 'icons/kereta_gerbong.png', 'icons/player.png', 'icons/ambulance.png', 'icons/mobil.png', 'icons/motor.png',
   'icons/angkot.png', 'icons/bus.png', 'icons/truk.png', 'icons/becak.png', 'icons/gas.png', 'icons/rem.png',
   'icons/klakson.png', 'icons/speedo.png', 'icons/shop_fuel.png', 'icons/shop_repair.png', 'icons/shop_armor.png',
   'icons/shop_tank.png', 'icons/shop_horn.png', 'icons/shop_jerrycan.png',

@@ -11,6 +11,12 @@ Format `.mp3` (dicoba lebih dulu) atau `.ogg`. Bila berkas tidak ada, game memak
 | `crash` | `audio.js` | tabrakan |
 | `siren_hi` | `audio.js` | sirene ambulance (diputar sebagai loop tunggal) |
 | `warn` | `audio.js` | peringatan pom bensin atau bengkel |
+| `gate_in` | `audio.js` | melewati gapura Selamat Datang (opsional, ada suara sintetis cadangan) |
+| `gate_out` | `audio.js` | melewati gapura Selamat Jalan (opsional, ada suara sintetis cadangan) |
+| `rail_bell` | `audio.js` | lonceng palang kereta (diulang tiap 0,4 detik selama palang aktif; opsional) |
+| `rail_horn` | `audio.js` | klakson kereta saat kereta mulai lewat (opsional) |
+| `nos` | `audio.js` | mengambil item NOS di Rush Hour (opsional) |
+| `sw_pick` | `audio.js` | mengambil stopwatch dan detik terakhir (opsional) |
 
 Tips ukuran: encode 96-128 kbps, contoh `ffmpeg -i asli.wav -c:a libmp3lame -b:a 112k nama.mp3`.
 Untuk `gas`, `rem`, dan `siren_hi` pastikan ujung berkas menyambung mulus karena diputar berulang.

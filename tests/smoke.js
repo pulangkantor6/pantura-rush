@@ -68,10 +68,9 @@ const errors = new Set();
 const guard = (label, fn) => { try { fn(); } catch (e) { const k = label + ': ' + e.message; if (!errors.has(k)) { errors.add(k); console.error('ERROR', k, '\n', (e.stack || '').split('\n').slice(1, 4).join('\n')); } } };
 const ev = (f, o) => f && guard('event', () => f(Object.assign({ pointerId: 1, clientX: 100, clientY: 400, key: '', preventDefault() {}, stopPropagation() {} }, o || {})));
 
-guard('load', () => {
-  (0, eval)(fs.readFileSync(path.join(root, 'audio.js'), 'utf8'));
-  (0, eval)(fs.readFileSync(path.join(root, 'game.js'), 'utf8'));
-});
+const scripts = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+if (scripts.length < 2) { errors.add('index.html tidak memuat skrip'); console.error('index.html tidak memuat skrip'); }
+scripts.forEach(f => guard('load ' + f, () => (0, eval)(fs.readFileSync(path.join(root, f), 'utf8'))));
 if (typeof PRAudio === 'undefined' || typeof PRAudio.ctx !== 'function') { errors.add('PRAudio.ctx tidak ada'); console.error('PRAudio.ctx tidak ada'); }
 
 let ts = 0;
@@ -157,6 +156,7 @@ const click = n => els[n] && els[n].onclick && ev(els[n].onclick);
   step(30);
 
   // --- fungsi bantu kestabilan state game (kebocoran memori / angka rusak)
+  const lx2 = i => 56 + 62 * i + 31;
   const stable = label => {
     const g = __PR_TEST__.state();
     if (!g || !g.on) return;
@@ -239,6 +239,109 @@ const click = n => els[n] && els[n].onclick && ev(els[n].onclick);
   step(60);
   before = oscCount; tap(); tap(); step(2);
   check(oscCount > before, 'ketuk 2x tidak membunyikan klakson');
+
+  // ===== Fase 1: mode Rush Hour =====
+  const keyDown = k => fire('keydown', { key: k, preventDefault() {} }), keyUp = k => fire('keyup', { key: k });
+  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach(keyUp);
+  ev(zl.pointerup); ev(gl.pointerup, { pointerId: 2 }); ev(rl.pointerup, { pointerId: 3 });
+  await toMain();
+  click('main_mode');
+  check(els.m._h.includes('PILIH MODE'), 'layar pilih mode tidak terbuka');
+  click('mode_story');                                   // Story masih terkunci: tidak boleh mengubah mode
+  click('mode_rush');
+  check(els.m._h.includes('PENGATURAN RUSH HOUR'), 'pengaturan Rush Hour tidak tampil');
+  for (let k = 0; k < 20; k++) click('rh_dn');
+  check(els.m._h.includes('05:00'), 'jam mulai tidak berhenti di 05:00');
+  for (let k = 0; k < 30; k++) click('rh_up');
+  check(els.m._h.includes('22:00'), 'jam mulai tidak berhenti di 22:00');
+  for (let k = 0; k < 5; k++) click('rh_dn');            // 17:00
+  click('rd_1');
+  check(els.m._h.includes('17:00'), 'jam mulai 17:00 tidak tampil');
+  click('mode_ok');
+  check(els.m._h.includes('Rush Hour'), 'label mode di layar utama tidak berubah');
+  await startFromMain();
+  let rs = __PR_TEST__.state();
+  check(rs && rs.gm === 'rush' && rs.on, 'Rush Hour tidak berjalan');
+  check(Math.abs(rs.rt - 60) < 0.5, 'waktu awal bukan 60 detik: ' + rs.rt);
+  check(Math.floor(rs.clock) === 17, 'jam mulai tidak sesuai: ' + rs.clock);
+  check(rs.cb === 0 && rs.svT > 1e6, 'Rush Hour seharusnya tanpa koin, pom, dan bengkel');
+  rs.am = null; rs.amT = 1e9; rs.rlT = 1e9;
+  step(300);
+  check(rs.fuel === rs.cap, 'bensin berkurang di Rush Hour');
+  check(rs.rt < 60 && rs.rt > 54, 'timer tidak berjalan (rt ' + rs.rt + ')');
+  check(rs.coins === 0, 'koin muncul di Rush Hour');
+  // stopwatch menambah waktu
+  rs.rt = 30; rs.it.push({ k: 'sw', x: rs.px, y: rs.py, v: 4 }); step(2);
+  check(rs.rt > 33.5 && rs.sws === 1, 'stopwatch tidak menambah waktu (rt ' + rs.rt + ', sws ' + rs.sws + ')');
+  // NOS: kecepatan melonjak, mobil terkunci di bawah, gas/rem tidak berpengaruh, ada efek blur
+  rs.spawn = 1e9; rs.hz = 1e9; rs.obs = [];
+  step(120);
+  const sp0 = rs.speed;
+  keyDown('ArrowUp');                                    // tahan gas selama NOS
+  rs.it.push({ k: 'nos', x: rs.px, y: rs.py, v: 0 }); step(2);
+  check(rs.nos > 2.5, 'NOS tidak aktif (nos ' + rs.nos + ')');
+  step(100);
+  check(rs.speed > sp0 * 1.5, 'NOS tidak menaikkan kecepatan (' + Math.round(sp0) + ' -> ' + Math.round(rs.speed) + ')');
+  check(Math.abs(rs.py - 520) < 20, 'mobil tidak terkunci di bawah saat NOS (py ' + rs.py + ')');
+  check(Math.abs(rs.thr) < .2, 'gas masih berpengaruh saat NOS (thr ' + rs.thr + ')');
+  check(rs.nosK > .8, 'efek blur NOS tidak menyala (nosK ' + rs.nosK + ')');
+  step(150);                                             // NOS selesai (3 detik)
+  check(rs.nos === 0, 'NOS tidak berhenti setelah 3 detik');
+  keyUp('ArrowUp');
+  // tabrakan mengurangi detik (Normal = 3 detik) dan menghentikan NOS
+  rs.rt = 40; rs.nos = 2; rs.inv = 0; const tp0 = rs.tpen;
+  rs.obs.push({ t: 'mobil', lane: 1, x: rs.px, y: rs.py, w: 34, h: 60, v: 100, v0: 100, c: '#d62828', n: 0, br: 0, ch: 2 }); step(2);
+  check(rs.tpen - tp0 >= 2.9 && rs.rt < 38, 'tabrakan tidak mengurangi 3 detik (tpen +' + (rs.tpen - tp0) + ', rt ' + rs.rt + ')');
+  check(rs.nos === 0, 'NOS tidak berhenti saat tabrakan');
+  step(200); stable('rush');
+
+  // ----- palang kereta: menerobos = tabrakan satu kali
+  rs.obs = []; rs.rt = 99; rs.inv = 0; rs.rl = null; rs.rlT = 0; rs.sv = null; rs.am = null; rs.auto = 0;
+  step(2);
+  check(rs.rl && rs.rl.st === 'warn', 'palang kereta tidak muncul');
+  const tp1 = rs.tpen; let hitSeen = false;
+  for (let k = 0; k < 1500 && rs.rl; k++) { rs.rt = 99; rs.spawn = 1e9; rs.hz = 1e9; step(1); if (rs.rl && rs.rl.hit) hitSeen = true; }
+  check(hitSeen && rs.tpen - tp1 >= 2.9, 'menerobos palang tidak memberi penalti (+' + (rs.tpen - tp1) + ')');
+  check(rs.tpen - tp1 <= 6.1, 'penalti palang berulang (+' + (rs.tpen - tp1) + ')');
+
+  // ----- palang kereta: dengan mengerem mobil bisa berhenti, NPC antre, lalu lanjut tanpa penalti
+  step(120); rs.obs = []; rs.rt = 99; rs.inv = 0; rs.rl = null; rs.rlT = 0;
+  step(2);
+  const tp2 = rs.tpen, seen = new Set(); let minSpeed = 1e9, npc = null, npcBreach = false, braking = false;
+  for (let k = 0; k < 4000 && rs.rl; k++) {
+    rs.rt = 99; rs.spawn = 1e9; rs.hz = 1e9;
+    const R = rs.rl; seen.add(R.st);
+    const closed = R.st === 'closed' || R.st === 'train' || R.st === 'opening';
+    if (closed && !braking) { keyDown('ArrowDown'); braking = true; }
+    if (R.st === 'open' && braking) { keyUp('ArrowDown'); braking = false; }
+    if (closed && !npc && R.y > 20 && R.y < 200) { npc = { t: 'mobil', lane: 2, x: lx2(2), y: R.y + 150, w: 34, h: 60, v: 260, v0: 260, c: '#2a9d8f', n: 0, br: 0, ch: 2 }; rs.obs.push(npc); }
+    if (closed && R.y < rs.py - 5) minSpeed = Math.min(minSpeed, rs.speed);
+    if (npc && closed && npc.y < R.y + npc.h / 2 - 3) npcBreach = true;
+    step(1);
+  }
+  keyUp('ArrowDown');
+  check(seen.has('closed') && seen.has('train') && seen.has('opening') && seen.has('open'), 'tahapan palang tidak lengkap: ' + [...seen].join(','));
+  check(rs.tpen - tp2 < 0.01, 'mengerem sebelum palang tetap kena penalti (+' + (rs.tpen - tp2) + ')');
+  check(minSpeed < 60, 'mobil tidak bisa berhenti di depan palang (kecepatan terendah ' + Math.round(minSpeed) + ')');
+  check(npc && !npcBreach, 'kendaraan lain menerobos palang yang tertutup');
+  check(rs.rl === null, 'palang tidak hilang setelah dilewati');
+  step(300); stable('rush setelah palang');
+
+  // ----- waktu habis -> layar tamat, rekor Rush Hour tersimpan terpisah
+  rs.rt = 0.3; step(60);
+  check(!rs.on && els.m._h.includes('Waktu habis') && els.m._h.includes('stopwatch'), 'layar tamat Rush Hour salah');
+
+  // ===== kembali ke Endless: koin aktif lagi, palang hanya setelah bengkel pertama =====
+  click('to_home'); await sleep(600);
+  click('main_mode'); click('mode_endless'); click('mode_ok');
+  await startFromMain();
+  rs = __PR_TEST__.state();
+  check(rs && rs.gm === 'endless' && rs.cb > 0 && rs.rt === 60 && rs.svT < 100, 'mode Endless tidak pulih setelah Rush Hour');
+  rs.sv = null; rs.svT = 1e9; rs.am = null; rs.amT = 1e9; rs.tb = -1; rs.rlT = 0; step(10);
+  check(!rs.rl, 'palang kereta muncul di Endless sebelum bengkel pertama');
+  rs.tb = 0; step(3);
+  check(rs.rl && rs.rl.st === 'warn', 'palang kereta tidak muncul di Endless setelah bengkel pertama');
+  check(rs.fuel < rs.cap, 'bensin tidak berkurang di Endless');
 
   console.log(errors.size ? `GAGAL: ${errors.size} masalah` : `OK: ${FRAMES} frame + skenario menu/tutorial/klakson tanpa error`);
   process.exit(errors.size ? 1 : 0);

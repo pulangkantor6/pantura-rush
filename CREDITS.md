@@ -10,6 +10,7 @@ Isi kolom "Sumber / Lisensi" sebelum repo dipublikasikan, supaya jelas aset bole
 | Video dan gambar latar menu | `assets/menu/bg_menu.mp4`, `bg_menu.jpg` | (isi) |
 | Ikon kendaraan, tombol, toko, speedometer | `icons/*.png` | (isi) |
 | Ikon gapura kota (balok datang, balok jalan, tiang) | `icons/gapura_*.png` | dibuat dengan kode untuk proyek ini, bebas dipakai dan diganti |
+| Ikon item (stopwatch, NOS) dan kereta (lokomotif, gerbong) | `icons/item_*.png`, `icons/kereta_*.png` | dibuat dengan kode untuk proyek ini, bebas dipakai dan diganti |
 | Font "Black Ops One" dan "Russo One" | dimuat dari Google Fonts | SIL Open Font License 1.1 |
 
 Catatan: `coin_gold.mp3` dibuat dari `coin.mp3` dengan nada dinaikkan; ikuti lisensi `coin.mp3`.
