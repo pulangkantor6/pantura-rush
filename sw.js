@@ -3,11 +3,11 @@
    - Aset (gambar, audio, video): cache dulu, diperbarui di latar (stale-while-revalidate).
    - Request Range (audio/video) dilayani dari cache; bila belum ada, lewat jaringan sambil disimpan di latar.
    - Naikkan V setiap rilis (npm run bump) agar cache lama dibersihkan. */
-const V = 'pantura-rush-v14';
+const V = 'pantura-rush-v15';
 
 const CORE = [
   './', 'index.html', 'style.css', 'audio.js', 'manifest.webmanifest',
-  'js/core.js', 'js/assets.js', 'js/modes.js', 'js/rail.js', 'js/state.js', 'js/render-objects.js', 'js/shop.js', 'js/world.js', 'js/render.js', 'js/loop.js', 'js/menus.js', 'js/layout-editor.js', 'js/pause.js', 'js/main.js',
+  'js/core.js', 'js/assets.js', 'js/modes.js', 'js/rail.js', 'js/events.js', 'js/story.js', 'js/state.js', 'js/render-objects.js', 'js/shop.js', 'js/world.js', 'js/render.js', 'js/loop.js', 'js/menus.js', 'js/layout-editor.js', 'js/pause.js', 'js/main.js',
   'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

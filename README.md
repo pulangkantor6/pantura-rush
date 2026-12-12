@@ -15,7 +15,9 @@ Game balap vertikal bergaya Road Fighter dengan nuansa jalur Pantura. PWA murni 
 - Garasi 5 mobil dengan sprite berwarna; mobil terbuka otomatis berdasarkan total koin dari semua permainan (tersimpan di perangkat)
 - Kesulitan bertahap: mudah sampai bengkel pertama
 - **Mode permainan** (tombol Mode di menu utama): Endless Pantura dan **Rush Hour** (60 detik, stopwatch +1 sampai 5 detik, NOS dengan efek blur, tabrakan mengurangi detik, jam mulai dan kesulitan bisa diatur); Story akan menyusul
-- **Palang kereta api**: peringatan, palang menutup, kereta lewat; rem darurat bisa menghentikan mobil, kendaraan lain ikut antre, menerobos = tabrakan
+- **Mode Story** (Stage 1 · Berangkat Kerja): 06:00-08:00 dalam 3 menit nyata, tiba di kantor sebelum jam 08:00 dengan bintang 1-3, antrean pom 0-7 mobil (waktu tetap berjalan, boleh keluar antrean), cuplikan cerita; Stage 2 dan 3 menyusul
+- **Event jalan**: perempatan berlampu (kendaraan melintas dari samping), bundaran (pulau menutup jalur tengah), dan jalan diperbaiki yang menutup 1-3 lajur; semua muncul dengan peringatan dulu
+- **Palang kereta api**: peringatan, palang menutup, kereta lewat; ketuk REM sekali mobil berhenti sendiri, tekan GAS setelah palang terbuka, kendaraan lain ikut antre, menerobos = tabrakan
 - Pengaturan: joystick dinamis/tetap, kontrol tombol/joystick penuh, editor tata letak, grafis hemat, kilatan layar, musik dan SFX
 - Tutorial di dalam game, petunjuk singkat saat pertama bertemu objek (Pertamina, Pertamini, bengkel, ambulance, polisi tidur, genangan, lubang)
 - Pause otomatis saat aplikasi disembunyikan, bagikan skor, install ke layar utama, pembaruan otomatis
@@ -37,6 +39,8 @@ js/                   kode game, dimuat sebagai skrip klasik berurutan (cakupan 
   assets.js           jalur aset dan audio game (klakson, gas, rem, petunjuk)
   modes.js            mode Rush Hour (timer, stopwatch, NOS) dan pemilih mode
   rail.js             palang kereta api
+  events.js           perempatan, bundaran, jalan diperbaiki, dan penghalang aktif (palang/lampu merah)
+  story.js            mode Story: stage, cuplikan cerita, antrean pom, bintang
   state.js            konfigurasi, reset state, fungsi bantu dunia
   render-objects.js   ambulance, speedometer, gapura, pom/bengkel (gambar dan HUD)
   shop.js             alur masuk/keluar layanan dan layar toko
