@@ -57,7 +57,8 @@ global.document = { body: EL('body'), head: EL('head'), documentElement: EL('htm
   querySelector: () => EL('q'), querySelectorAll: () => [], addEventListener: on };
 global.addEventListener = on; global.removeEventListener = () => {};
 let raf = null; global.requestAnimationFrame = f => { raf = f; return 1; }; global.cancelAnimationFrame = () => {};
-global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const lsMap = new Map();
+global.localStorage = { getItem: k => (lsMap.has(k) ? lsMap.get(k) : null), setItem: (k, v) => lsMap.set(k, String(v)), removeItem: k => lsMap.delete(k) };
 global.Image = function () { return EL('img'); };
 global.Audio = function () { return EL('audio'); };
 global.fetch = () => Promise.reject(new Error('offline'));
@@ -307,19 +308,29 @@ const click = n => els[n] && els[n].onclick && ev(els[n].onclick);
   // ----- palang kereta: dengan mengerem mobil bisa berhenti, NPC antre, lalu lanjut tanpa penalti
   step(120); rs.obs = []; rs.rt = 99; rs.inv = 0; rs.rl = null; rs.rlT = 0;
   step(2);
-  const tp2 = rs.tpen, seen = new Set(); let minSpeed = 1e9, npc = null, npcBreach = false, braking = false;
+  const tp2 = rs.tpen, seen = new Set(); let minSpeed = 1e9, npc = null, npcBreach = false, braking = false, tapAt = -1, gasOn = false, heldMax = 0, resumed = false, minPy = 1e9;
   for (let k = 0; k < 4000 && rs.rl; k++) {
     rs.rt = 99; rs.spawn = 1e9; rs.hz = 1e9;
     const R = rs.rl; seen.add(R.st);
     const closed = R.st === 'closed' || R.st === 'train' || R.st === 'opening';
-    if (closed && !braking) { keyDown('ArrowDown'); braking = true; }
-    if (R.st === 'open' && braking) { keyUp('ArrowDown'); braking = false; }
+    if (closed && !braking && tapAt < 0 && rs.py - R.y < 300) { keyDown('ArrowDown'); braking = true; tapAt = k; }   // cukup KETUK rem sekali
+    if (braking && k > tapAt + 4) { keyUp('ArrowDown'); braking = false; }
+    if (tapAt >= 0 && closed && k === tapAt + 60) keyDown('ArrowUp');                                            // GAS saat palang tertutup harus diabaikan
+    if (tapAt >= 0 && closed && k === tapAt + 66) keyUp('ArrowUp');
+    if (tapAt >= 0 && k > tapAt + 100 && closed) heldMax = Math.max(heldMax, rs.speed);
+    if (tapAt >= 0 && k > tapAt + 60 && k < tapAt + 110 && closed) minPy = Math.min(minPy, rs.py);
+    if (R.st === 'open' && !gasOn) { keyDown('ArrowUp'); gasOn = true; }                                          // palang terbuka: tekan GAS
+    if (gasOn && !rs.rhold && rs.speed > 100) resumed = true;
     if (closed && !npc && R.y > 20 && R.y < 200) { npc = { t: 'mobil', lane: 2, x: lx2(2), y: R.y + 150, w: 34, h: 60, v: 260, v0: 260, c: '#2a9d8f', n: 0, br: 0, ch: 2 }; rs.obs.push(npc); }
     if (closed && R.y < rs.py - 5) minSpeed = Math.min(minSpeed, rs.speed);
     if (npc && closed && npc.y < R.y + npc.h / 2 - 3) npcBreach = true;
     step(1);
   }
-  keyUp('ArrowDown');
+  keyUp('ArrowDown'); keyUp('ArrowUp');
+  check(heldMax < 15, 'mobil bergerak lagi sebelum palang terbuka (kecepatan ' + Math.round(heldMax) + ')');
+  check(minPy > 468, 'posisi mobil bergeser ke atas saat GAS ditekan di palang tertutup (py ' + Math.round(minPy) + ')');
+  check(resumed, 'setelah palang terbuka dan GAS ditekan, mobil tidak jalan normal');
+  check(!rs.rhold, 'status tahan masih aktif setelah jalan');
   check(seen.has('closed') && seen.has('train') && seen.has('opening') && seen.has('open'), 'tahapan palang tidak lengkap: ' + [...seen].join(','));
   check(rs.tpen - tp2 < 0.01, 'mengerem sebelum palang tetap kena penalti (+' + (rs.tpen - tp2) + ')');
   check(minSpeed < 60, 'mobil tidak bisa berhenti di depan palang (kecepatan terendah ' + Math.round(minSpeed) + ')');
@@ -342,6 +353,174 @@ const click = n => els[n] && els[n].onclick && ev(els[n].onclick);
   rs.tb = 0; step(3);
   check(rs.rl && rs.rl.st === 'warn', 'palang kereta tidak muncul di Endless setelah bengkel pertama');
   check(rs.fuel < rs.cap, 'bensin tidak berkurang di Endless');
+
+  // ===== Fase 2: event jalan (perempatan, bundaran, jalan diperbaiki) =====
+  const isolate = g => { g.rl = null; g.rlT = 1e9; g.sv = null; g.svT = 1e9; g.am = null; g.amT = 1e9; g.evT = 1e9; g.spawn = 1e9; g.hz = 1e9; g.obs = []; g.auto = 0; g.rhold = false; g.xg = null; g.rb = null; g.wk = null; g.inv = 0; g.leak = 0; g.cn = []; g.cb = 0; };
+  const holdLane = (g, l) => { g.tx = g.px = lx2(l); g.bend = 0; g.bT = 0; g.bTimer = 1e9; };
+  ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].forEach(keyUp);
+  rs = __PR_TEST__.state();
+  isolate(rs); holdLane(rs, 1); rs.fuel = rs.cap;
+
+  // --- perempatan: ketuk rem sekali -> berhenti di garis henti; GAS saat hijau -> jalan lagi, tanpa tabrakan
+  __PR_TEST__.event('xing');
+  check(rs.xg && rs.xg.st === 'warn', 'perempatan tidak muncul');
+  { const seenX = new Set(); let tappedX = false, tapKx = -1, gasX = false, minSp = 1e9, maxCars = 0, resumedX = false, npcX = null, npcBreach = false, braking2 = false;
+    for (let k = 0; k < 4000 && rs.xg; k++) {
+      rs.fuel = rs.cap; rs.spawn = 1e9; rs.hz = 1e9; holdLane(rs, 1);
+      const Z = rs.xg; seenX.add(Z.st); maxCars = Math.max(maxCars, Z.cars.length);
+      if (Z.block && !tappedX && rs.py - Z.y < 330) { keyDown('ArrowDown'); tappedX = true; tapKx = k; braking2 = true; }
+      if (braking2 && k > tapKx + 4) { keyUp('ArrowDown'); braking2 = false; }
+      if (Z.st === 'red' && !npcX && Z.y > 20) { npcX = { t: 'mobil', lane: 2, x: lx2(2), y: Z.y + 170, w: 34, h: 60, v: 260, v0: 260, c: '#2a9d8f', n: 0, br: 0, ch: 2 }; rs.obs.push(npcX); }
+      if (npcX && Z.block && npcX.y - npcX.h / 2 < Z.y + Z.off - 8) npcBreach = true;
+      if (Z.st === 'red' && tappedX && k > tapKx + 100 && Z.y < rs.py - 5) minSp = Math.min(minSp, rs.speed);
+      if (Z.st === 'open' && !gasX) { keyDown('ArrowUp'); gasX = true; }
+      if (gasX && !rs.rhold && rs.speed > 100) resumedX = true;
+      step(1);
+    }
+    keyUp('ArrowDown'); keyUp('ArrowUp');
+    check(['green', 'yellow', 'red', 'clear', 'open'].every(s => seenX.has(s)), 'tahap lampu perempatan tidak lengkap: ' + [...seenX].join(','));
+    check(tappedX, 'rem tidak terpicu di perempatan');
+    check(maxCars >= 2, 'kendaraan tidak melintas saat lampu merah (' + maxCars + ')');
+    check(minSp < 15, 'mobil tidak berhenti di lampu merah (kecepatan ' + Math.round(minSp) + ')');
+    check(npcX && !npcBreach, 'kendaraan lain menerobos lampu merah');
+    check(rs.leak === 0, 'ada tabrakan padahal mobil berhenti di lampu merah (bocor ' + rs.leak + ')');
+    check(resumedX && !rs.rhold, 'mobil tidak jalan normal setelah lampu hijau dan GAS');
+  }
+  // --- perempatan: menerobos -> ditabrak kendaraan dari samping (satu kali)
+  isolate(rs); holdLane(rs, 1); step(100); rs.speed = 217;
+  __PR_TEST__.event('xing');
+  { let injected = false;
+    for (let k = 0; k < 2500 && rs.xg; k++) {
+      rs.fuel = rs.cap; rs.spawn = 1e9; rs.hz = 1e9; holdLane(rs, 1);
+      const Z = rs.xg;
+      if (Z.st === 'red' && !injected && Math.abs(Z.y - rs.py) < 60) { injected = true; Z.cars.push({ t: 'mobil', w: 34, h: 60, c: '#d62828', dir: 1, lx: rs.px - 180, dy: 0, vx: 5, hit: false }); }
+      step(1);
+    }
+    check(injected && rs.leak > 0, 'menerobos lampu merah tidak berakibat tabrakan (bocor ' + rs.leak + ')');
+    check(rs.leak < 6, 'tabrakan perempatan berulang (bocor ' + rs.leak + ')');
+  }
+
+  // --- bundaran: NPC di jalur tengah pindah ke tepi; pemain di jalur tengah menabrak pulau, di jalur tepi aman
+  for (const lane of [1, 0]) {
+    isolate(rs); holdLane(rs, lane); step(60); rs.speed = 217;
+    rs.obs.push({ t: 'mobil', lane: 1, x: lx2(1), y: -120, w: 34, h: 60, v: 150, v0: 150, c: '#2a9d8f', n: 0, br: 0, ch: 2 });
+    rs.obs.push({ t: 'mobil', lane: 2, x: lx2(2), y: -260, w: 34, h: 60, v: 150, v0: 150, c: '#e9c46a', n: 0, br: 0, ch: 2 });
+    __PR_TEST__.event('round');
+    check(rs.rb && rs.rb.st === 'warn', 'bundaran tidak muncul');
+    let npcInside = false, sawSide = false, hitIsland = false;
+    for (let k = 0; k < 2500 && rs.rb; k++) {
+      rs.fuel = rs.cap; rs.spawn = 1e9; rs.hz = 1e9; holdLane(rs, lane);
+      const B = rs.rb; if (B.hit) hitIsland = true;
+      if (B.st === 'on') rs.obs.forEach(o => { if (!o.fl && Math.abs(o.x - 180) < B.rx - 12 && Math.abs(o.y - B.y) < B.ry - 14) npcInside = true; if (o.x < 0 || o.x > 360) sawSide = true; });
+      step(1);
+    }
+    check(!npcInside, 'kendaraan NPC berada di atas pulau bundaran');
+    check(sawSide, 'tidak ada kendaraan yang masuk dari sisi bundaran');
+    if (lane === 1) check(hitIsland && rs.leak > 0, 'menabrak pulau bundaran tidak berakibat tabrakan'); else check(!hitIsland, 'jalur tepi bundaran tidak boleh menabrak pulau');
+  }
+
+  // --- jalan diperbaiki: 1-3 lajur tertutup, minimal satu terbuka; menabrak barikade = tabrakan
+  { const sizes = new Set();
+    for (let k = 0; k < 80; k++) {
+      isolate(rs); __PR_TEST__.event('works');
+      const c = rs.wk.closed;
+      sizes.add(c.length);
+      check(c.length >= 1 && c.length <= 3 && c.every((l, i) => i === 0 || l === c[i - 1] + 1) && c[0] >= 0 && c[c.length - 1] <= 3, 'lajur tertutup tidak valid: ' + c.join(','));
+    }
+    check(sizes.has(1) && sizes.has(2) && sizes.has(3), 'variasi 1, 2, dan 3 lajur tidak muncul (' + [...sizes].join(',') + ')');
+  }
+  for (const lane of [1, 3]) {
+    isolate(rs); holdLane(rs, lane); step(60); rs.speed = 217;
+    rs.obs.push({ t: 'mobil', lane: 1, x: lx2(1), y: -100, w: 34, h: 60, v: 160, v0: 160, c: '#2a9d8f', n: 0, br: 0, ch: 2 });
+    __PR_TEST__.event('works'); rs.wk.closed = [1, 2];
+    let npcOnClosed = false;
+    for (let k = 0; k < 2500 && rs.wk; k++) {
+      rs.fuel = rs.cap; rs.spawn = 1e9; rs.hz = 1e9; holdLane(rs, lane);
+      const K = rs.wk;
+      if (K.st === 'on') rs.obs.forEach(o => { if (!o.fl && K.closed.indexOf(o.lane) >= 0 && Math.abs(o.y - K.y) < K.len / 2 - 20 && Math.abs(o.x - lx2(o.lane)) < 8) npcOnClosed = true; });
+      step(1);
+    }
+    check(!npcOnClosed, 'kendaraan NPC berada di lajur yang ditutup');
+    if (lane === 1) check(rs.leak > 0, 'menabrak barikade tidak berakibat tabrakan'); else check(rs.leak === 0, 'lajur terbuka seharusnya aman (bocor ' + rs.leak + ')');
+  }
+  isolate(rs); holdLane(rs, 1); step(10); stable('setelah event jalan');
+
+  // ===== Fase 2: mode Story =====
+  await toMain();
+  click('main_mode'); click('mode_story');
+  check(els.m._h.includes('PILIH STAGE') && els.m._h.includes('Stage 1') && els.m._h.includes('segera'), 'panel stage Story tidak tampil');
+  click('mode_ok');
+  check(els.m._h.includes('Story'), 'label mode Story tidak tampil di layar utama');
+  await sleep(600); ev(els.main_screen.onclick);
+  check(els.m._h.includes('BERANGKAT KERJA') && els.m._h.includes('sy_next'), 'cuplikan cerita tidak tampil');
+  check(!__PR_TEST__.state() || !__PR_TEST__.state().on || __PR_TEST__.state().gm !== 'story', 'game Story mulai sebelum cuplikan selesai');
+  click('sy_next'); click('sy_next'); click('sy_next'); step(5);
+  rs = __PR_TEST__.state();
+  check(rs && rs.on && rs.gm === 'story', 'Story tidak mulai setelah cuplikan');
+  check(Math.floor(rs.clock) === 6 && rs.cb === 0 && Math.abs(rs.fuel - Math.round(rs.cap * .45)) <= 1, 'kondisi awal Story salah (jam ' + rs.clock + ', bensin ' + rs.fuel + ')');
+  isolate(rs); rs.fuel = rs.cap * .5;
+  { const c0 = rs.clock; step(300); const d = rs.clock - c0;
+    check(d > .045 && d < .062, 'skala waktu Story salah: +' + d.toFixed(4) + ' jam dalam 4,8 detik (seharusnya 0,0533)');
+    check(rs.coins === 0 && rs.cn.length === 0, 'koin muncul di Story');
+  }
+
+  // --- antrean pom: waktu tetap berjalan, bisa maju, isi BBM memakan waktu; atau keluar antrean
+  isolate(rs); holdLane(rs, 1); rs.fuel = rs.cap * .3;
+  check(__PR_TEST__.pump(3), 'antrean pom tidak bisa dibuat');
+  { let ok = false;
+    for (let k = 0; k < 900; k++) { rs.fuel = Math.max(rs.fuel, rs.cap * .3); step(1); if (rs.auto === 2) { ok = true; break; } }
+    check(ok, 'mobil tidak masuk antrean (auto ' + rs.auto + ')');
+    check(!rs.pause && els.sq_exit, 'antrean memakai layar jeda atau tombol keluar tidak ada');
+    const c1 = rs.clock; step(120);
+    check(rs.clock > c1 && !rs.pause, 'waktu tidak berjalan saat antre');
+    check(rs.inv >= 0 && rs.leak === 0, 'ada kerusakan saat di jalur pom');
+    rs.sv.qt = .01;                                  // layani mobil di depan satu per satu
+    for (let k = 0; k < 1500 && !(rs.sv && rs.sv.n === 0 && rs.sv.ph === 1); k++) { rs.fuel = Math.max(rs.fuel, rs.cap * .3); rs.sv.qt = Math.min(rs.sv.qt, .05); step(1); }
+    check(rs.sv && rs.sv.n === 0 && rs.sv.ph === 1, 'antrean tidak maju sampai giliran pemain');
+    check(els.sq_f0 && els.sq_f0.onclick, 'pilihan jumlah BBM tidak tampil saat giliran');
+    const f0 = rs.fuel, c2 = rs.clock; click('sq_f1');
+    check(rs.sv.ph === 2, 'pengisian tidak dimulai');
+    for (let k = 0; k < 900 && rs.auto === 2; k++) { rs.sv && (rs.sv.qt = 1e9); step(1); }
+    check(rs.fuel > f0 + 15, 'BBM tidak bertambah setelah mengisi (' + Math.round(f0) + ' -> ' + Math.round(rs.fuel) + ')');
+    check(rs.clock - c2 > .04, 'mengisi BBM tidak memakan waktu');
+    check(rs.auto === 3 || rs.auto === 0, 'mobil tidak keluar setelah mengisi (auto ' + rs.auto + ')');
+    for (let k = 0; k < 2500 && rs.auto !== 0; k++) { rs.fuel = Math.max(rs.fuel, rs.cap * .3); step(1); }
+    check(rs.auto === 0, 'mobil tidak kembali ke jalan setelah pom (auto ' + rs.auto + ')');
+  }
+  isolate(rs); holdLane(rs, 1); rs.fuel = rs.cap * .3;
+  __PR_TEST__.pump(5);
+  { for (let k = 0; k < 900 && rs.auto !== 2; k++) { rs.fuel = Math.max(rs.fuel, rs.cap * .3); step(1); }
+    check(rs.auto === 2 && rs.sv.ph === 0 && rs.sv.n === 5, 'antrean 5 mobil tidak terbentuk');
+    const f0 = rs.fuel; click('sq_exit');
+    check(rs.auto === 3, 'keluar antrean tidak melepas mobil');
+    for (let k = 0; k < 2500 && rs.auto !== 0; k++) { rs.fuel = Math.max(rs.fuel, f0); step(1); }
+    check(rs.auto === 0 && rs.fuel <= f0 + 1, 'keluar antrean tidak boleh menambah BBM');
+  }
+  isolate(rs); holdLane(rs, 1); step(10); stable('Story');
+
+  // --- akhir stage: bintang sesuai jam tiba, simpan progres, terlambat, bensin habis
+  const finish = async (clock, expect, label) => {
+    isolate(rs); rs.clock = clock; rs.dist = 1899.95; rs.fuel = rs.cap; step(6);
+    check(!rs.on && expect.every(s => els.m._h.includes(s)), label + ' (layar akhir tidak sesuai)');
+    click('sy_retry'); step(5); rs = __PR_TEST__.state();
+    check(rs && rs.on && rs.gm === 'story' && !rs.sdone, 'Ulangi Stage tidak memulai game baru');
+    isolate(rs);
+  };
+  await finish(7.5, ['TIBA DI KANTOR', '★★★'], '3 bintang');
+  check(JSON.parse(lsMap.get('pr_story') || '{}').s1 === 3, 'progres bintang tidak tersimpan');
+  await finish(7.7, ['TIBA DI KANTOR', '★★☆'], '2 bintang');
+  await finish(7.9, ['TIBA DI KANTOR', '★☆☆'], '1 bintang');
+  check(JSON.parse(lsMap.get('pr_story') || '{}').s1 === 3, 'bintang tertinggi tertimpa hasil yang lebih buruk');
+  { isolate(rs); rs.clock = 7.9996; rs.dist = 10; step(40);
+    check(!rs.on && els.m._h.includes('TERLAMBAT'), 'terlambat jam 08:00 tidak menggagalkan stage');
+    click('sy_retry'); step(5); rs = __PR_TEST__.state(); isolate(rs);
+    rs.fuel = 0; rs.speed = 0; step(30);
+    check(!rs.on && els.m._h.includes('GAGAL'), 'bensin habis di Story tidak menggagalkan stage');
+    click('sy_home'); await sleep(50);
+    check(els.m._h.includes('main_screen') && els.m._h.includes('BINTANG: ★★★'), 'layar utama tidak menampilkan bintang Story');
+  }
+  // kembali ke Endless supaya tes berikutnya konsisten
+  click('main_mode'); click('mode_endless'); click('mode_ok');
 
   console.log(errors.size ? `GAGAL: ${errors.size} masalah` : `OK: ${FRAMES} frame + skenario menu/tutorial/klakson tanpa error`);
   process.exit(errors.size ? 1 : 0);
