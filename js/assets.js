@@ -39,7 +39,7 @@ for(var ik in ICON_PATHS){(function(k,src){var im=new Image();im.src=src;ICONS[k
 var HORN_MAX=1.4;
 var seenH={};try{seenH=JSON.parse(localStorage.getItem('pr_seen')||'{}')||{}}catch(e){}
 var HINTS={pom:['Pertamina: BBM harga resmi','1 koin = 3 L. Masuk lajur samping'],pertamini:['Pertamini: BBM eceran','2 koin = 3 L (lebih mahal)'],restarea:['Rest Area: BBM, kopi & tambal','Bonus skor & istirahat nyaman'],bengkel:['Bengkel: perbaiki & upgrade','bodi, tangki, klakson, jeriken'],amb:['Ambulance dari belakang!','Pindah dari jalur bertanda panah'],bump:['Polisi tidur: mobil melambat','Terlalu ngebut = kejedot'],gen:['Genangan air: mobil bisa selip','Hindari saat hujan'],lub:['Lubang jalan: memperlambat mobil','Hindari atau kurangi gas']};
-HINTS.rail=['Palang kereta: kereta akan lewat','Rem sebelum palang, jangan menerobos'];
+HINTS.rail=['Palang kereta: ketuk REM sekali','mobil berhenti; GAS saat palang terbuka'];
 HINTS.sw=['Stopwatch: tambah waktu 1-5 detik','Ambil sebelum waktu habis'];
 HINTS.nos=['NOS: kecepatan melonjak 3 detik','Gas dan rem dikunci, setir tetap bisa'];
 function hint(k,lines){if(seenH[k]||!G||!lines)return;seenH[k]=1;try{localStorage.setItem('pr_seen',JSON.stringify(seenH))}catch(e){}lines.forEach(function(t,i){G.pop.push({x:W/2,y:250+i*18,t:t,l:3.6})})}

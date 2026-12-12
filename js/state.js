@@ -17,6 +17,7 @@ var cfg={
  fl:1,
  gm:'endless',
  rush:{hour:12,diff:1},
+ story:{stage:1},
  lay:JSON.parse(JSON.stringify(DEF_LAY))
 };
 try{
@@ -39,7 +40,8 @@ try{
   }
  }
 }catch(e){}
-if(cfg.gm!=='rush')cfg.gm='endless';
+if(cfg.gm!=='rush'&&cfg.gm!=='story')cfg.gm='endless';
+cfg.story=Object.assign({stage:1},cfg.story||{});cfg.story.stage=1;
 cfg.rush=Object.assign({hour:12,diff:1},cfg.rush||{});cfg.rush.hour=cl(cfg.rush.hour|0,5,22);cfg.rush.diff=cl(cfg.rush.diff|0,0,2);
 function applyQ(){DPR=cfg.q?Math.min(window.devicePixelRatio||1,2):1;C.width=O.width=Math.round(W*DPR);C.height=O.height=Math.round(H*DPR);X.setTransform(DPR,0,0,DPR,0,0);OX.setTransform(DPR,0,0,DPR,0,0)}
 applyQ();
@@ -51,11 +53,11 @@ var layoutEdit=false;
 
 function reset(){
  pauseState=false;layoutEdit=false;PRAudio.siren(false);
- var car=curCar(),initCap=100+(car.cap||0),rush=(cfg.gm==='rush');
- G={on:true,gm:(rush?'rush':'endless'),t:0,clock:(rush?cfg.rush.hour:12),dist:0,bonus:0,speed:200,fuel:initCap,inv:0,
+ var car=curCar(),initCap=100+(car.cap||0),rush=(cfg.gm==='rush'),story=(cfg.gm==='story'),sd=story?STORY[1]:null;
+ G={on:true,gm:(rush?'rush':(story?'story':'endless')),t:0,clock:(rush?cfg.rush.hour:(story?sd.t0:12)),dist:0,bonus:0,speed:200,fuel:(story?Math.round(initCap*sd.fuel):initCap),inv:0,
   px:lx(1),tx:lx(1),slip:0,shake:0,flash:0,
   obs:[],haz:[],cn:[],dec:[],pop:[],rain:[],
-  w:0,wTarget:0,wName:'Cerah',wTimer:20,spawn:0.5,hz:1.5,cnT:1.5,dcT:0,coins:0,ct:0,cap:initCap,baseCap:initCap,tl:0,ar:car.ar||0,leak:0,svT:(rush?1e9:5),svN:0,sv:null,auto:0,pause:false,cb:(rush?0:cbFor()),tb:-1,py:480,thr:0,hl:car.hl||0,hs:0,hf:0,pr:0,pw:0,smk:0,dents:[],rg:[],rt:RUSH_TIME,tpen:0,sws:0,nos:0,nosK:0,tfl:0,swT:2.5,nsT:9,it:[],lastTick:99,rl:null,rlT:(rush?rnd(22,32):rnd(40,60)),gates:[],gfs:false,gws:false,glog:[],hw:null,mt:'',cmb:0,cmbT:0,ci:0,ss:0,off:0,pt:[],bend:0,bT:0,bTimer:35,bDur:0,hk:0,cp:0,am:null,amT:45};
+  w:0,wTarget:0,wName:'Cerah',wTimer:20,spawn:0.5,hz:1.5,cnT:1.5,dcT:0,coins:0,ct:0,cap:initCap,baseCap:initCap,tl:0,ar:car.ar||0,leak:0,svT:(rush?1e9:(story?24:5)),svN:0,sv:null,auto:0,pause:false,cb:((rush||story)?0:cbFor()),tb:-1,py:480,thr:0,hl:car.hl||0,hs:0,hf:0,pr:0,pw:0,smk:0,dents:[],rg:[],rt:RUSH_TIME,tpen:0,sws:0,nos:0,nosK:0,tfl:0,swT:2.5,nsT:9,it:[],lastTick:99,xg:null,rb:null,wk:null,evT:(rush?rnd(14,22):(story?rnd(14,20):rnd(30,45))),rhold:false,stall:0,sd:sd,sdone:false,rl:null,rlT:(rush?rnd(22,32):(story?rnd(55,80):rnd(40,60))),gates:[],gfs:false,gws:false,glog:[],hw:null,mt:'',cmb:0,cmbT:0,ci:0,ss:0,off:0,pt:[],bend:0,bT:0,bTimer:35,bDur:0,hk:0,cp:0,am:null,amT:(story?16:45)};
  PY=480;
  for(var i=0;i<90;i++)G.rain.push({x:rnd(0,W),y:rnd(0,H),s:rnd(.7,1.3)});
  for(var j=0;j<10;j++)addDecor(rnd(0,H));

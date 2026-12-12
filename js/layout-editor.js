@@ -127,6 +127,6 @@ function openLayoutEditor(from){
  };
 }
 
-function start(){PRAudio.init();var bv=document.getElementById('bg_vid');if(bv){try{bv.pause()}catch(e){}}reset();M.innerHTML='';M.style.display='none';showCtl(true);draw()}
+function start(){if(cfg.gm==='story'&&!storySkipIntro){showStoryIntro();return}PRAudio.init();var bv=document.getElementById('bg_vid');if(bv){try{bv.pause()}catch(e){}}reset();hideSq();M.innerHTML='';M.style.display='none';showCtl(true);draw()}
 var PAD=document.getElementById('pad'),SZ=document.getElementById('zone'),SB=document.getElementById('stick'),KN=document.getElementById('knob'),WR=document.getElementById('w');
 

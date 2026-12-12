@@ -61,7 +61,8 @@ var SVL=1220,RATE=3,TKC=[15,30,50,75],ARC=[18,35,55,80],HLC=[15,30,50],HR=[170,2
 function svZone(){var S=G.sv;if(!S||S.st!='on')return false;var e=S.y+SVL;return e>PY-110&&e-960<PY}
 function txMin(){if(!G)return RX+16;if(G.auto)return 0;var S=G.sv;return S&&S.st=='on'&&!S.used&&S.side<0&&svZone()?30:RX+16}
 function txMax(){if(!G)return RX+LW*N-16;if(G.auto)return W;var S=G.sv;return S&&S.st=='on'&&!S.used&&S.side>0&&svZone()?W-30:RX+LW*N-16}
-function leakHit(x){var g=G,sf=Math.pow(g.speed/250,2);if(g.gm==='rush'){timePenalty(rushCfg().pen+(x||0));return}g.leak=Math.min(4.5,g.leak+(.32+.52*sf)*(1-.18*g.ar));g.pop.push({x:g.px,y:PY-70,t:'Tangki bocor!',l:1.1})}
+function leakHit(x){var g=G,sf=Math.pow(g.speed/250,2);if(g.gm==='rush'){timePenalty(rushCfg().pen+(x||0));return}
+ if(g.gm==='story'){g.stall=1.2;g.shake=Math.max(g.shake,8);g.pop.push({x:g.px,y:PY-70,t:'Mesin mogok sebentar!',l:1.2});return}g.leak=Math.min(4.5,g.leak+(.32+.52*sf)*(1-.18*g.ar));g.pop.push({x:g.px,y:PY-70,t:'Tangki bocor!',l:1.1})}
 var GATE_IMG={};
 function gateSlug(n){return String(n).toLowerCase().replace(/[^a-z0-9]+/g,'')}
 function gateArt(kind,city){   // gambar khusus per kota (opsional): icons/gapura/<kota>_datang.png / _jalan.png

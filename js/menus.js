@@ -23,6 +23,7 @@ function applyAppUpdate(){
 function showMainScreen(){
  lastMenu=['main'];
  mainGuardUntil=performance.now()+500;
+ hideSq();
  var lowNet=false;try{var cn=navigator.connection;if(cn&&(cn.saveData||/(^|-)2g$/.test(cn.effectiveType||'')))lowNet=true}catch(e){}
  var isStandalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone;
  var showInstall=(!isStandalone&&!appInstalledFlag&&!installCardDismissed);
@@ -52,7 +53,7 @@ function showMainScreen(){
    '<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(10,15,28,.25) 0%,rgba(6,10,20,.78) 100%);z-index:2;pointer-events:none"></div>'+
 
    '<div style="position:relative;z-index:10;width:100%;display:flex;justify-content:space-between;align-items:center">'+
-    '<div style="background:rgba(15,23,42,.78);border:1px solid rgba(255,210,63,.45);border-radius:10px;padding:6px 10px;font:bold 11px Verdana;color:#ffd23f;backdrop-filter:blur(3px)">🏆 REKOR: '+bestFor(cfg.gm)+'</div>'+
+    '<div style="background:rgba(15,23,42,.78);border:1px solid rgba(255,210,63,.45);border-radius:10px;padding:6px 10px;font:bold 11px Verdana;color:#ffd23f;backdrop-filter:blur(3px)">🏆 '+(cfg.gm==='story'?'BINTANG: '+starsTxt(storyStars(cfg.story.stage)):'REKOR: '+bestFor(cfg.gm))+'</div>'+
     '<div style="display:flex;gap:6px;align-items:center">'+
      '<button id="main_garage" title="Pilih Mobil di Garasi" style="height:40px;padding:0 10px;border-radius:12px;background:rgba(15,23,42,.82);border:1.5px solid rgba(250,204,21,.55);color:#fde047;font:bold 11px Verdana;display:flex;align-items:center;gap:4px;margin:0;cursor:pointer;backdrop-filter:blur(4px)">🚘 Garasi</button>'+
      '<button id="main_chk_upd" title="Cek & Unduh Pembaruan" style="height:40px;padding:0 9px;border-radius:12px;background:rgba(15,23,42,.78);border:1.5px solid rgba(56,189,248,.5);color:#38bdf8;font:bold 11px Verdana;display:flex;align-items:center;gap:3px;margin:0;cursor:pointer;backdrop-filter:blur(4px)">🔄</button>'+
@@ -201,7 +202,7 @@ function showOverMenu(why,s,nb){
 
 function openPause(){
  if(!G||!G.on||G.pause||pauseState||layoutEdit)return;
- pauseState=true;bank();
+ pauseState=true;bank();hideSq();
  gasOn=false;brkOn=false;joyAudioState=0;
  stopAllCustomAudio();
  showCtl(false);
@@ -327,8 +328,19 @@ var TUT=[
   '💦 <b>Genangan air</b> (saat hujan): mobil selip dan setir sulit dikendalikan sebentar.',
   '🚧 <b>Polisi tidur</b> (muncul setelah bengkel pertama): memotong kecepatan. Kalau terlalu ngebut, mobil "kejedot" dan bergoyang. Tidak membuat bocor.',
   '↪ <b>Tikungan</b>: jalan berbelok dan mobil terdorong ke sisi luar; imbangi dengan joystick.',
-  '🚆 <b>Palang kereta api</b> (muncul setelah bengkel pertama): lampu dan lonceng berbunyi, palang menutup, lalu kereta lewat. Rem sebelum palang (rem bisa menghentikan mobil di dekat palang). Menerobos palang = tabrakan, tertabrak kereta jauh lebih parah. Kendaraan lain ikut antre.',
+  '🚆 <b>Palang kereta api</b> (muncul setelah bengkel pertama): lampu dan lonceng berbunyi, palang menutup, lalu kereta lewat. <b>Ketuk REM sekali</b> di dekat palang: mobil berhenti sendiri. Setelah palang terbuka, <b>tekan GAS</b> dan mobil jalan normal. Menerobos palang = tabrakan, tertabrak kereta jauh lebih parah. Kendaraan lain ikut antre.',
   '🌧 <b>Hujan</b>: setir lebih licin dan genangan muncul. ⚡ Petir bisa mengedipkan layar (bisa dimatikan di Pengaturan).']},
+ {t:'Event di Jalan',ic:['mobil','truk'],l:[
+  '🚦 <b>Perempatan berlampu</b>: lampu kuning lalu merah, kendaraan melintas dari samping. Ketuk REM sekali untuk berhenti di garis henti, tekan GAS saat lampu hijau. Kendaraan lain ikut berhenti.',
+  '⭕ <b>Bundaran</b>: pulau di tengah menutup dua jalur tengah. Ambil jalur kiri atau kanan; kendaraan lain masuk dari sisi. Menabrak pulau = tabrakan.',
+  '🚧 <b>Jalan diperbaiki</b>: 1 sampai 3 jalur ditutup barikade, kerucut, dan alat berat. Pindah ke jalur yang terbuka sebelum zona. Menabrak barikade = tabrakan.',
+  '🚆 <b>Palang kereta</b> dan semua event di atas muncul dengan peringatan dulu. Event hanya muncul satu per satu.']},
+ {t:'Mode Story',ic:['player','angkot'],l:[
+  '📖 Pilih lewat tombol <b>Mode</b> di menu utama. <b>Stage 1 · Berangkat Kerja</b>: mulai jam 06:00, tiba di kantor sebelum jam 08:00. 2 jam game = 3 menit nyata.',
+  '🚫 Tanpa koin dan bengkel. Bensin awal hanya 45%; isi di pom bensin.',
+  '⏳ <b>Antrean pom</b> 0 sampai 7 mobil. Waktu tetap berjalan selama antre. Mobil tidak bisa menabrak selama di jalur pom, dan kamu bisa memilih <b>Keluar antrean</b> kapan saja untuk lanjut tanpa isi bensin. Mengisi BBM juga memakan waktu (makin banyak makin lama).',
+  '💥 Tabrakan membuat mesin mogok sebentar. Ambulance lebih sering, lebih banyak becak dan angkot, plus perempatan, bundaran, dan jalan diperbaiki.',
+  '⭐ Bintang: 3 jika tiba sebelum 07:40, 2 sebelum 07:52, 1 sebelum 08:00. Terlambat atau bensin habis = gagal. Stage 2 dan 3 segera hadir.']},
  {t:'Mode Rush Hour',ic:['item_stopwatch','item_nos'],l:[
   '⏱ Pilih lewat tombol <b>Mode</b> di menu utama. Waktu kamu hanya <b>60 detik</b>; saat habis, permainan tamat.',
   '🚫 Tanpa koin, pom bensin, dan bengkel. Bensin tidak habis.',

@@ -12,9 +12,10 @@ function crashFx(x,y,dd,col,pw){
 function tg(id,t,bgCol){return '<button id="'+id+'" style="background:'+(bgCol||'#2a3441')+';color:#f4efe0;font-size:12px;padding:9px 12px;margin:0;width:100%">'+t+'</button>'}
 function emit(x,y,n,c,sp,l,s,add){if(!cfg.q)n=Math.ceil(n/2);for(var i=0;i<n;i++)G.pt.push({x:x,y:y,vx:rnd(-sp,sp),vy:rnd(-sp,sp)*.8,l:l*rnd(.6,1),m:l,c:c,s:s,a:add})}
 function spawnObs(){
- var r=Math.random(),t=r<.3?'mobil':r<.52?'motor':r<.67?'angkot':r<.77?'bus':r<.9?'truk':'becak';
+ var r=Math.random(),t=(G.gm==='story')?(r<.24?'mobil':r<.42?'motor':r<.66?'angkot':r<.74?'bus':r<.82?'truk':'becak'):(r<.3?'mobil':r<.52?'motor':r<.67?'angkot':r<.77?'bus':r<.9?'truk':'becak');
  var lane=Math.floor(rnd(0,N));
  if(t=='becak')lane=Math.random()<.5?0:N-1;
+ lane=evLane(lane);
  if(G.auto>0&&G.sv){var exL=G.sv.side<0?0:N-1;if(lane==exL)lane=G.sv.side<0?N-1:0;}
  var busy={};
  G.obs.forEach(function(o){if(o.y<120)busy[o.lane]=1});
@@ -27,8 +28,8 @@ function spawnObs(){
 
 var joyAudioState=0;
 function update(dt){
- var g=G;if(g.pause||pauseState||layoutEdit)return;if(g.hs>0){g.hs-=dt;return}g.t+=dt;g.clock+=dt/14;g.off+=g.speed*dt;
- var ez=g.gm==='rush'?cl(rushCfg().ez+g.t/90*.25,.3,1):(g.tb<0?.35:.35+.65*cl((g.t-g.tb)/240,0,1));
+ var g=G;if(g.pause||pauseState||layoutEdit)return;if(g.hs>0){g.hs-=dt;return}g.t+=dt;g.clock+=dt/(g.gm==='story'?90:14);g.off+=g.speed*dt;
+ var ez=g.gm==='story'?cl(.55+g.t/240*.3,.3,.9):g.gm==='rush'?cl(rushCfg().ez+g.t/90*.25,.3,1):(g.tb<0?.35:.35+.65*cl((g.t-g.tb)/240,0,1));
  if(g.gm==='rush'&&!g.auto){g.rt-=dt;if(g.rt<=0){g.rt=0;return over('Waktu habis!')}}
  // cuaca
  g.wTimer-=dt;
@@ -53,19 +54,22 @@ function update(dt){
   S.y+=g.speed*dt;
   var cxs=S.side<0?29:W-29,cyb=S.y+SVL/2;
   if(!S.used&&!g.auto&&svZone()&&(S.side<0?g.px<RX-4:g.px>RX+LW*N+4)){S.used=1;g.auto=1}
-  if(g.auto==1){g.tx=cxs;g.slip=0;var D=PY-cyb;if(D<=3||(D<14&&g.speed<18)){g.speed=0;g.auto=2;g.pause=true;openService()}}
+  if(g.gm==='story'&&(g.auto==1||g.auto==2)){storySvStep(dt,S,cxs)}
+  else if(g.auto==1){g.tx=cxs;g.slip=0;var D=PY-cyb;if(D<=3||(D<14&&g.speed<18)){g.speed=0;g.auto=2;g.pause=true;openService()}}
   else if(g.auto==3){g.slip=0;clearExitLane();var mg=PY-S.y<210;g.tx=mg?lx(S.side<0?0:N-1):cxs;if(mg&&Math.abs(g.px-g.tx)<5){g.auto=0;g.tx=g.px;g.inv=Math.max(g.inv,1.8)}}
-  if(S.y>H+20){if(S.k=='bengkel'&&g.tb<0)g.tb=g.t;g.sv=null;g.svT=rnd(6,10);if(g.auto)g.auto=0}
+  if(S.y>H+20){if(S.k=='bengkel'&&g.tb<0)g.tb=g.t;g.sv=null;g.svT=(g.gm==='story'?rnd(46,60):rnd(6,10));if(g.auto)g.auto=0}
  }
-}else if(!g.auto&&!g.rl){
+}else if(!g.auto&&!g.rl&&!eventBusy(g)){
  g.svT-=dt;
  if(g.svT<=0){g.svN++;var k2='pom';
   if(g.svN==1)k2='pom';
+  else if(g.gm==='story')k2='pom';
   else if(g.svN==2)k2='bengkel';
   else{var rsv=Math.random();k2=rsv<.36?'pertamini':(rsv<.64?'bengkel':(rsv<.84?'restarea':'pom'));}
   g.lastK=k2;
-  g.cb=cbFor();g.sv={k:k2,side:Math.random()<.5?-1:1,st:'warn',t:3,distWarn:160,y:-SVL,used:0,tk:0};
-  var popTxt=k2=='pom'?'Pom bensin Pertamina di depan!':(k2=='pertamini'?'Pertamini di depan!':(k2=='restarea'?'Rest Area di depan!':'Bengkel di depan!'));
+  g.cb=cbFor();g.sv={k:k2,side:Math.random()<.5?-1:1,st:'warn',t:3,distWarn:160,y:-SVL,used:0,tk:0,n:0,qs:[],qt:0,ph:0};
+  if(g.gm==='story')storyInitQueue(g.sv);
+  var popTxt=k2=='pom'?(g.gm==='story'?'Pom bensin di depan! Antrean '+g.sv.n+' mobil':'Pom bensin Pertamina di depan!'):(k2=='pertamini'?'Pertamini di depan!':(k2=='restarea'?'Rest Area di depan!':'Bengkel di depan!'));
   g.pop.push({x:W/2,y:215,t:popTxt,l:2});hint(k2,HINTS[k2]);PRAudio.play('warn')}
 }
  // kontrol setir
@@ -100,23 +104,33 @@ function update(dt){
  }else if(g.fuel>0){
   g.dryWarn=0;
  }
+ var B=activeBlock(g),nearB=B&&B.y<PY&&PY-B.y<340;
+ if(!g.auto&&!g.rhold&&nearB&&g.nos<=0&&thr<-.3){g.rhold=true;g.pop.push({x:g.px,y:PY-65,t:'Berhenti. GAS saat jalan terbuka',l:2})}
+ if(g.rhold){
+  if(g.auto||(!g.rl&&!g.xg))g.rhold=false;
+  else if(!B){if(thr>.3)g.rhold=false}
+  if(g.rhold)thr=0;
+ }
+ if(g.stall>0){g.stall-=dt;if(!g.auto)thr=0}
  if(g.nos>0){if(!g.auto)g.nos=Math.max(0,g.nos-dt);thr=0}
  g.nosK+=((g.nos>0?1:0)-g.nosK)*Math.min(1,dt*6);
  g.thr+=(thr-g.thr)*Math.min(1,dt*3);
  var bo=(g.fuel>0&&g.thr>.6)||g.nos>0;g.boosting=bo;
  g.py+=((g.auto?PY0:(g.nos>0?NOS_PY:PY0-(g.thr>0?PY0-PYMIN:PYMAX-PY0)*g.thr))-g.py)*Math.min(1,dt*2.5);PY=g.py;
  var tgt=base*(1+(g.thr>0?.35:.45)*g.thr),rate=1.2;
- var rlNear=g.rl&&g.rl.st!=='open'&&g.rl.st!=='warn'&&g.rl.y<PY&&PY-g.rl.y<320;
- if(rlNear&&g.thr<0){tgt=base*(1+g.thr);rate=2.6}   // rem darurat: bisa berhenti sebelum palang kereta
  if(g.nos>0&&!g.auto){tgt=base*2.0;rate=3.5}
+ if(g.stall>0&&!g.auto){tgt=0;rate=2.2}
+ if(g.rhold){tgt=0;rate=3}
  if(g.fuel<=0&&!g.auto){
   tgt=0;
   rate=(thr<-0.1)?1.4:0.42;
- }else if(g.auto==1){tgt=cl((PY-(g.sv.y+SVL/2))*1.4,14,90);rate=3}
+ }else if(g.gm==='story'&&(g.auto==1||g.auto==2)&&g.sv){tgt=cl(storyDD(g.sv)*1.4,0,90);rate=3}
+ else if(g.auto==1){tgt=cl((PY-(g.sv.y+SVL/2))*1.4,14,90);rate=3}
  else if(g.auto==3)rate=.45;
  g.speed+=(tgt-g.speed)*Math.min(1,dt*rate);
  g.dist+=g.speed*dt/18;
- if(GATES_ON){
+ if(g.gm==='story'&&storyCheck())return;
+ if(g.gm==='story'){}else if(GATES_ON){
   if(g.ci<CITIES.length){
    var wM=CITIES[g.ci][1]/40*1000,gapM=3*cl(g.speed/18,12,30),leadM=(PY+50)/18;
    if(!g.gfs&&g.dist>=wM-gapM-leadM){g.gfs=true;g.gates.push({k:'out',city:g.ci===0?'Jakarta':CITIES[g.ci-1][0],y:-50,done:false})}
@@ -182,6 +196,8 @@ function update(dt){
  g.cn=g.cn.filter(function(k){return k.y<H+30&&!k.got});
  if(g.gm==='rush')updateRush(dt,p);
  updateRail(dt,p);
+ updateEvents(dt,p);
+ if(g.gm==='story')storyTick(dt);
  g.obs.forEach(function(o){
   if(o.t=='motor'&&!o.fl){o.ch-=dt;if(o.ch<=0&&o.y>-20&&o.y<300){var nl=cl(o.lane+(Math.random()<.5?-1:1),0,N-1);if(nl!=o.lane&&laneFree(o,nl)){o.lane=nl;o.sw=2.5}o.ch=rnd(1.2,2.5)/Math.max(.35,ez)}}
   if(!o.fl){
@@ -194,7 +210,7 @@ function update(dt){
      var gap=o.y-q.y-(o.h+q.h)/2;
      if(gap<45){want=Math.min(want,q.v-(gap<12?25:0));if(gap<2)o.y=q.y+(o.h+q.h)/2+2}
     }}
-   if(g.rl&&g.rl.st!=='open'&&g.rl.st!=='warn'&&o.y>g.rl.y){var gapR=o.y-g.rl.y-o.h/2-10;if(gapR<60){want=Math.min(want,gapR<14?-20:0);if(gapR<2)o.y=g.rl.y+o.h/2+12}}
+   if(B&&o.y>B.y+B.off){var gapR=o.y-(B.y+B.off)-o.h/2-10;if(gapR<60){want=Math.min(want,gapR<14?-20:0);if(gapR<2)o.y=B.y+B.off+o.h/2+12}}
    o.v+=(want-o.v)*Math.min(1,dt*4);
   }
   if(o.fl){o.x+=o.kx*dt;o.kx*=Math.pow(.55,dt);o.rot=(o.rot||0)+o.sp*dt;o.sp*=Math.pow(.6,dt);if(Math.random()<dt*14)emit(o.x,o.y,1,'90,90,90',20,.8,6,0)}
@@ -230,7 +246,7 @@ function update(dt){
  g.obs=g.obs.filter(function(o){return o.y<H+130&&o.y>-300&&!(o.hit&&o.y>p.y+80)});
  g.cp=Math.max(0,g.cp-dt);g.cmbT-=dt;if(g.cmbT<=0)g.cmb=0;
  g.bkT=(g.bkT||4)-dt;if(g.bkT<=0){g.bkT=4;bank()}
- if(!g.am){g.amT-=dt;if(g.amT<=0&&!g.sv&&!g.auto&&!g.rl){var al=Math.round(cl((g.px-RX-LW/2)/LW,0,N-1));g.am={st:'warn',t:4.5,lane:al,x:lx(al),y:H+150,w:38,h:78,sir:0};g.pop.push({x:W/2,y:215,t:'Dengar sirene...',l:2});hint('amb',HINTS.amb)}}
+ if(!g.am){g.amT-=dt;if(g.amT<=0&&!g.sv&&!g.auto&&!g.rl&&!eventBusy(g)){var al=Math.round(cl((g.px-RX-LW/2)/LW,0,N-1));g.am={st:'warn',t:4.5,lane:al,x:lx(al),y:H+150,w:38,h:78,sir:0};g.pop.push({x:W/2,y:215,t:'Dengar sirene...',l:2});hint('amb',HINTS.amb)}}
  else{
   var A=g.am;A.sir-=dt;
   PRAudio.siren(true);
@@ -248,7 +264,7 @@ function update(dt){
     g.pop.push({x:g.px,y:PY-50,t:'Ditabrak ambulance!',l:1.2});emit(g.px,PY,14,'255,200,80',220,.5,3,1);
    }
    if(!A.ok&&!A.hit&&A.y<PY-90){A.ok=1;g.bonus+=60;g.pop.push({x:g.px,y:PY-50,t:'Ambulance lewat +60',l:1.4})}
-   if(A.y<-160){g.am=null;g.amT=rnd(55,85);PRAudio.siren(false)}
+   if(A.y<-160){g.am=null;g.amT=(g.gm==='story'?rnd(24,38):rnd(55,85));PRAudio.siren(false)}
   }
  }
  g.pop.forEach(function(q){q.l-=dt;q.y-=30*dt});
@@ -283,6 +299,7 @@ function update(dt){
 function vib(n){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
 function score(){return Math.floor(G.dist)+G.bonus}
 function over(why){
+ if(G.gm==='story'&&!G.sdone)return finishStory(false,why);
  bank();G.on=false;pauseState=false;layoutEdit=false;showCtl(false);stopAllCustomAudio();
  var s=score(),isR=(G.gm==='rush'),nb=s>(isR?bestRush:best);
  if(nb){if(isR){bestRush=s;try{localStorage.setItem('pr_best_rush',bestRush)}catch(e){}}else{best=s;try{localStorage.setItem('pr_best',best)}catch(e){}}}

@@ -3,7 +3,7 @@
    Dimuat sebagai skrip klasik (cakupan global bersama berkas js/ lain); urutan muat ada di index.html. */
 var RAIL_TRAIN_LEN=440;
 
-function railAllowed(g){return !g.sv&&!g.am&&!g.auto&&!g.rl&&(g.gm==='rush'||g.tb>=0)}
+function railAllowed(g){return !g.sv&&!g.am&&!g.auto&&!g.rl&&!eventBusy(g)&&(g.gm==='rush'||g.gm==='story'||g.tb>=0)}
 
 function updateRail(dt,p){
  var g=G;
@@ -106,8 +106,8 @@ function railHud(){
   X.fillStyle=f?'rgba(245,158,11,.92)':'rgba(30,30,30,.92)';X.fillRect(0,56,W,24);
   X.fillStyle=f?'#111':'#fbbf24';X.font='bold 12px Verdana';X.textAlign='center';
   X.fillText('PALANG KERETA '+Math.ceil(R.t)+' dtk lagi - SIAP REM',W/2,73);
- }else if(R.st!=='open'&&R.y<PY&&PY-R.y<360){
+ }else if(R.st!=='open'&&R.y<PY&&PY-R.y<360&&!g.rhold){
   X.fillStyle=f?'#ff4d4d':'#fff';X.font='bold 14px Verdana';X.textAlign='center';
-  X.fillText(R.st==='opening'?'PALANG SEGERA TERBUKA':'PALANG TERTUTUP - REM!',W/2,H-140);
+  X.fillText(R.st==='opening'?'PALANG SEGERA TERBUKA':'PALANG TERTUTUP - KETUK REM',W/2,H-140);
  }
 }

@@ -11,7 +11,7 @@ var SW_VALUES=[1,1,1,1,1,1,2,2,2,2,2,3,3,3,3,4,4,4,5,5];
 
 function rushCfg(){return RUSH_DIFF[cl(cfg.rush.diff|0,0,2)]}
 function hourLabel(h){return (h<10?'0':'')+h+':00'}
-function modeLabel(){return cfg.gm==='rush'?'Rush Hour · '+hourLabel(cfg.rush.hour)+' · '+rushCfg().n:'Endless Pantura'}
+function modeLabel(){if(cfg.gm==='story')return 'Story · Stage '+cfg.story.stage;return cfg.gm==='rush'?'Rush Hour · '+hourLabel(cfg.rush.hour)+' · '+rushCfg().n:'Endless Pantura'}
 
 /* mengurangi detik (menabrak atau ditabrak); NOS berhenti */
 function timePenalty(sec){
@@ -95,15 +95,16 @@ function openModes(){
   '<h1 style="font-size:21px;margin:0 0 10px">PILIH MODE</h1>'+
   '<div style="width:100%;display:flex;flex-direction:column;gap:7px">'+
    card('mode_endless','🛣','Endless Pantura','Tempuh Jakarta sampai Surabaya sejauh mungkin. Koin, pom bensin, bengkel, dan garasi.',gm==='endless',false)+
-   card('mode_story','📖','Story','Perjalanan berangkat dan pulang kerja dengan batas waktu.',false,true)+
+   card('mode_story','📖','Story','Berangkat kerja sebelum jam 08:00: antre di pom, perempatan, bundaran, jalan diperbaiki. Stage 1 tersedia.',gm==='story',false)+
    card('mode_rush','⏱','Rush Hour','Balapan melawan waktu: 60 detik. Ambil stopwatch +1 sampai 5 detik dan NOS. Tanpa koin, pom, dan bengkel.',gm==='rush',false)+
-  '</div>'+rush+
+  '</div>'+rush+(gm==='story'?storyPanelHtml():'')+
   '<button id="mode_ok" style="width:100%;background:#2dc653;color:#081c15;margin-top:12px;padding:11px;border-radius:12px;font-size:14px;font-weight:bold;cursor:pointer">✔ Pilih & Kembali</button>'+
  '</div>';
  M.style.display='flex';
  var $=function(i){return document.getElementById(i)};
  $('mode_endless').onclick=function(e){e.stopPropagation();cfg.gm='endless';saveCfg();openModes()};
  $('mode_rush').onclick=function(e){e.stopPropagation();cfg.gm='rush';saveCfg();openModes()};
+ $('mode_story').onclick=function(e){e.stopPropagation();cfg.gm='story';saveCfg();openModes()};
  if(gm==='rush'){
   $('rh_dn').onclick=function(e){e.stopPropagation();cfg.rush.hour=cl(cfg.rush.hour-1,5,22);saveCfg();openModes()};
   $('rh_up').onclick=function(e){e.stopPropagation();cfg.rush.hour=cl(cfg.rush.hour+1,5,22);saveCfg();openModes()};
